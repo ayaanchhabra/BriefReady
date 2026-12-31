@@ -2,9 +2,8 @@ import * as chrono from "chrono-node";
 import type { Message, Requirement } from "@briefready/types";
 import { findVague } from "./lexicon";
 import { split } from "./split";
+import { scopes } from "./scope";
 
-const NEGATION = /\b(no|not|without|don['\u2019]?t|do not|nahi|nahin)\b/i;
-const HEDGE = /\b(maybe|might|perhaps|later|if|not sure|possibly|shayad|agar|don['\u2019]?t know)\b/i;
 const DUTY = /\b(i|we)(['\u2019]ll| will| shall| can)\b|\bdunga\b|\bbhej/i;
 const BUDGET = /(?:\u20B9|\$|\brs\.?|\binr)\s?\d[\d,]*k?|\bbudget\b[^,.]*\d[\d,]*k?/gi;
 const ITEMS: [string, RegExp][] = [
@@ -17,8 +16,8 @@ export function extract(message: Message): Requirement[] {
   const found: Requirement[] = [];
   const seen = new Map<string, number>();
 
-  for (const clause of split(message.text)) {
-    const hedged = HEDGE.test(clause.text);
+  for (const clause of split(message.text).flatMap(scopes)) {
+    const hedged = clause.kind === "unsure";
     const add = (category: string, offset: number, quote: string, unclear: boolean, question: string | null = null) => {
       const start = clause.start + offset;
       const base = message.id + ":" + category + ":" + quote.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -35,7 +34,7 @@ export function extract(message: Message): Requirement[] {
       });
     };
 
-    if (NEGATION.test(clause.text) && !hedged) { add("exclusion", 0, clause.text, false); continue; }
+    if (clause.kind === "excluded") { add("exclusion", 0, clause.text, false); continue; }
     if (hedged) { add("constraint", 0, clause.text, true); continue; }
 
     const duty = DUTY.test(clause.text);
