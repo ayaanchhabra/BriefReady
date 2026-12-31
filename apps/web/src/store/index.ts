@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware'
-import type { AnalysisResult, ChecklistItem, Decision, HistoryEntry, Message, ProjectType, Question, Requirement, ScopeChange } from '@briefready/shared'
+import { merge, type DeepResult } from '@briefready/nlp-engine'
+import type { ChecklistItem, Decision, HistoryEntry, Message, ProjectType, Question, Requirement, ScopeChange } from '@briefready/shared'
 import type { Analyze, HistoryEvent, NodeState, Party, Project, SectionKey } from './logic/types'
 import { reconcile, syncQuestions } from './logic/reconcile'
 import { syncChecklist } from './logic/checklist'
@@ -37,7 +38,12 @@ const addMessage = (p: Project, kind: Message['kind'], text: string): [Project, 
   const m: Message = { id: uid('msg'), kind, order: lastOrder(p) + 1, text, createdAt: now() }
   return [{ ...p, messages: [...p.messages, m] }, m]
 }
-const reanalyse = (p: Project) => { const { project, notes } = reconcile(p, analyze(active(p), { projectType: p.projectType })); return { project: settle(project), notes } }
+/** Our own engine always runs. A saved Deep Check is joined to it again each time. */
+const reanalyse = (p: Project) => {
+  const local = analyze(active(p), { projectType: p.projectType })
+  const { project, notes } = reconcile(p, p.deep ? merge(local, p.deep.result, {}, active(p)) : local)
+  return { project: settle(project), notes }
+}
 
 const matchOf = (d: Pick<Decision, 'freelancerAnswer' | 'clientAnswer'>): Decision['match'] =>
   d.freelancerAnswer === undefined || d.clientAnswer === undefined ? 'awaiting'
@@ -46,8 +52,8 @@ const matchOf = (d: Pick<Decision, 'freelancerAnswer' | 'clientAnswer'>): Decisi
 
 export interface Actions {
   startProject(text: string, options?: { projectType?: ProjectType; sample?: boolean }): void
-  /** Use after a Deep Check: pass the result of merge(). */
-  loadAnalysis(result: AnalysisResult): void
+  /** Adds a Deep Check. It is kept with the project, so later replies do not lose it. */
+  addDeepCheck(result: DeepResult, messageIds: string[]): void
   setProjectType(type: ProjectType): void
   deleteProject(): void
   clearAllData(): void
@@ -124,7 +130,10 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       const { project } = reconcile(blank, result)
       set({ project: withVersion(log(settle(project), { type: 'started', text: 'Project started from the original request', messageId: m.id }), 'Initial draft') })
     },
-    loadAnalysis: result => edit(p => { const { project, notes } = reconcile(p, result); return log(settle(project), ...notes) }),
+    addDeepCheck: (result, messageIds) => edit(p => {
+      const { project, notes } = reanalyse({ ...p, deep: { result, messageIds } })
+      return log(project, { type: 'deep_check', text: 'Deep Check added. Points that only the AI found are marked Unclear until you check them.' }, ...notes)
+    }),
     setProjectType: type => edit(p => reanalyse({ ...p, projectType: type }).project),
     deleteProject: () => set({ project: null }),
     clearAllData: () => { set({ project: null, storageError: null }); useBrief.persist.clearStorage() },

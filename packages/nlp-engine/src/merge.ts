@@ -1,0 +1,68 @@
+import type { AnalysisResult, Ambiguity, Contradiction, Evidence, Message, Requirement } from "@briefready/types";
+import { questionsFor } from "./analyze";
+
+export type DeepResult = Pick<AnalysisResult, "requirements" | "ambiguities" | "questions" | "contradictions">;
+
+/** The quote at its given place, or at the only other place it appears. Null when the client did not write it. */
+function find(e: { messageId: string | null; start: number | null; end: number | null; quote: string | null }, messages: Message[]): Evidence | null {
+  const text = messages.find((m) => m.id === e.messageId)?.text;
+  if (!text || !e.quote) return null;
+  if (e.start !== null && e.end !== null && text.slice(e.start, e.end) === e.quote) return { messageId: e.messageId!, start: e.start, end: e.end, quote: e.quote };
+  const start = text.indexOf(e.quote);
+  return start >= 0 && text.indexOf(e.quote, start + 1) < 0 ? { messageId: e.messageId!, start, end: start + e.quote.length, quote: e.quote } : null;
+}
+
+/**
+ * Adds a Deep Check to our own result.
+ * - A quote that is not in the client's text is dropped.
+ * - Something only the AI found is never confirmed by itself. It waits for a person.
+ * - When the two disagree, the point becomes unclear.
+ * - An exclusion found by the rules always stays.
+ * - The user's corrections win over both.
+ */
+export function merge(local: AnalysisResult, llm: DeepResult, corrections: Record<string, Partial<Requirement>>, messages: Message[]): AnalysisResult {
+  const out = local.requirements.map((r) => ({ ...r }));
+  const ambiguities: Ambiguity[] = [...local.ambiguities];
+  const contradictions: Contradiction[] = [...local.contradictions];
+  const doubt = (r: Requirement, question: string | null) => {
+    r.status = "unclear";
+    r.needsReview = true;
+    r.clarificationQuestion ??= question ?? "What exactly do you mean by \u201C" + r.quote + "\u201D?";
+  };
+
+  for (const found of llm.requirements) {
+    if (found.status === "missing") {
+      if (found.clarificationQuestion && !out.some((r) => r.category === found.category || r.title.toLowerCase() === found.title.toLowerCase())) out.push({ ...found, quote: null, messageId: null, start: null, end: null, detectedBy: "llm" });
+      continue;
+    }
+    const at = find(found, messages);
+    if (!at) continue;
+    const overlap = out.filter((r) => r.messageId === at.messageId && r.start! < at.end && r.end! > at.start);
+    const notes = llm.ambiguities.find((a) => a.requirementId === found.id);
+
+    if (!overlap.length) {
+      // A decision that was missing is not repeated. The item with the client's words replaces it.
+      const gap = out.findIndex((r) => r.status === "missing" && r.category === found.category);
+      if (gap >= 0) out.splice(gap, 1);
+      out.push({ ...found, ...at, detectedBy: "llm", status: "unclear", needsReview: true, clarificationQuestion: found.clarificationQuestion ?? "Do you want this now: \u201C" + at.quote + "\u201D?" });
+      if (notes) ambiguities.push(notes);
+      continue;
+    }
+    const excluded = overlap.some((r) => r.category === "exclusion");
+    if (excluded) continue;
+    for (const r of overlap) {
+      const same = r.category === found.category;
+      const opposite = found.category === "exclusion";
+      if (!opposite && !(same && r.status !== found.status)) continue;
+      doubt(r, found.clarificationQuestion);
+      if (notes && !ambiguities.some((a) => a.requirementId === r.id)) ambiguities.push({ ...notes, requirementId: r.id, phrase: r.quote! });
+    }
+  }
+  for (const c of llm.contradictions) {
+    const a = find(c.evidenceA, messages), b = find(c.evidenceB, messages);
+    const touches = (x: Evidence, y: Evidence) => x.messageId === y.messageId && x.start < y.end && y.start < x.end;
+    if (a && b && !contradictions.some((x) => (touches(x.evidenceA, a) && touches(x.evidenceB, b)) || (touches(x.evidenceA, b) && touches(x.evidenceB, a)))) contradictions.push({ ...c, evidenceA: a, evidenceB: b, state: "open" });
+  }
+  const requirements = out.map((r) => ({ ...r, ...corrections[r.id], id: r.id }));
+  return { projectType: local.projectType, mode: "hybrid", requirements, ambiguities, questions: questionsFor(requirements), contradictions };
+}

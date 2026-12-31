@@ -131,3 +131,20 @@ test("an old version can be restored without losing messages", () => {
   expect(byCategory("page_count")!.status).toBe("missing");
   expect(p().messages).toHaveLength(2);
 });
+
+test("a Deep Check stays after a reply, waits for review, and keeps exclusions", () => {
+  const text = "Need a website. No online payments. Customers should track deliveries.";
+  s().startProject(text);
+  const id = p().messages[0].id;
+  const ai = (quote: string) => ({ id: `llm:${quote}`, title: quote, category: "feature", status: "confirmed" as const, description: "", quote, messageId: id, start: text.indexOf(quote), end: text.indexOf(quote) + quote.length, clarificationQuestion: null, priority: "important" as const, relatedIds: [], detectedBy: "llm" as const, needsReview: false });
+  s().addDeepCheck({ requirements: [ai("track deliveries"), ai("online payments")], ambiguities: [], questions: [], contradictions: [] }, [id]);
+  expect(p().mode).toBe("hybrid");
+  const found = () => p().requirements.find((r) => r.quote === "track deliveries")!;
+  expect(found()).toMatchObject({ status: "unclear", needsReview: true });
+  expect(section("exclusions")).toHaveLength(1);
+  s().correctRequirement(found().id, { status: "confirmed" });
+  s().addReply("We need 5 pages.");
+  expect(found()).toMatchObject({ status: "confirmed", needsReview: false });
+  expect(section("exclusions")).toHaveLength(1);
+  expect(section("functionality").join()).not.toMatch(/payment/i);
+});

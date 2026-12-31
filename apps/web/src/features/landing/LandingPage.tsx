@@ -18,6 +18,8 @@ export function LandingPage() {
   const [replaceOpen, setReplaceOpen] = useState(false);
   const [extNotice, setExtNotice] = useState<string | null>(null);
 
+  /** Remembers which button was pressed while the "Start a new project?" question is open. */
+  const deepNext = useRef(false);
   const pulled = useRef("");
   useEffect(() => {
     const transferId = params.get("ext");
@@ -56,7 +58,8 @@ export function LandingPage() {
     return !!project && project.messages[0]?.text !== text;
   }
 
-  function analyse(replace = false) {
+  function analyse(replace = false, deep = deepNext.current) {
+    deepNext.current = deep;
     if (!text.trim()) {
       setError("Paste a client request, or choose a sample, before analysing.");
       return;
@@ -71,7 +74,7 @@ export function LandingPage() {
       if (project?.messages[0]?.text === text) {
         if (projectType !== "auto" && projectType !== project.projectType) setType(projectType);
       } else startProject(text, { projectType: projectType === "auto" ? undefined : projectType, sample: !!sampleId });
-      navigate("/analysis");
+      navigate(deep ? "/analysis?deep=1" : "/analysis");
     } catch {
       setError("This request could not be analysed. Your text is still here. Please try again.");
     }
@@ -139,9 +142,10 @@ export function LandingPage() {
         {error ? <ErrorState title="Cannot analyse yet" body={error} /> : null}
 
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button onClick={() => analyse()}>Analyse Request</Button>
+          <Button onClick={() => analyse(false, false)}>Analyse Request</Button>
+          <Button variant="secondary" onClick={() => analyse(false, true)}>Deep Check (optional)</Button>
         </div>
-        <p className="mt-2 text-xs text-muted">Quick Check runs on this device and does not use the network.</p>
+        <p className="mt-2 text-xs text-muted">Analyse Request runs on this device and does not use the network. Deep Check asks for your agreement before it sends anything to an external AI service.</p>
       </Card>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-3">

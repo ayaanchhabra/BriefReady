@@ -1,3 +1,4 @@
+import type { DeepResult } from '@briefready/nlp-engine'
 import type { AnalysisResult, ChecklistItem, Contradiction, Decision, Evidence, Message, ProjectType, Question, Ambiguity, Requirement, ScopeChange, Version } from '@briefready/shared'
 
 /** The function Person A's engine provides. */
@@ -15,7 +16,7 @@ export interface Override { patch: Partial<Requirement>; afterOrder: number; bas
 
 export interface HistoryEvent {
   id: string; at: string; text: string
-  type: 'started' | 'reply' | 'resolved' | 'conflict' | 'approved' | 'corrected' | 'agreed' | 'scope' | 'source_edit' | 'restored'
+  type: 'started' | 'reply' | 'resolved' | 'conflict' | 'approved' | 'corrected' | 'agreed' | 'scope' | 'source_edit' | 'restored' | 'deep_check'
   requirementId?: string; messageId?: string
 }
 export interface AcceptedChange extends ScopeChange { requirement: Requirement; reason: string }
@@ -57,5 +58,7 @@ export interface Project extends Draft {
   versions: SavedVersion[]
   history: HistoryEvent[]
   agreed: Agreed | null
+  /** The last Deep Check and the messages it read. */
+  deep?: { result: DeepResult; messageIds: string[] }
 }
 export type { Evidence }

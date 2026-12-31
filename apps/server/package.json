@@ -1,0 +1,16 @@
+{
+  "name": "server",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@briefready/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@briefready/nlp-engine": "workspace:*",
+    "@types/node": "^26.6.12"
+  }
+}
