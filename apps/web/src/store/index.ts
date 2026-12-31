@@ -1,0 +1,286 @@
+import { create } from 'zustand'
+import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware'
+import type { AnalysisResult, ChecklistItem, Decision, HistoryEntry, Message, ProjectType, Question, Requirement, ScopeChange } from '@briefready/shared'
+import type { Analyze, HistoryEvent, NodeState, Party, Project, SectionKey } from './logic/types'
+import { reconcile, syncQuestions } from './logic/reconcile'
+import { syncChecklist } from './logic/checklist'
+import { compareScope } from './logic/scope'
+import { evidenceHolds, messageLabel, relocate } from './logic/evidence'
+import { snapshotOf } from './logic/versions'
+import { normal } from './logic/topics'
+
+export type * from './logic/types'
+
+let analyze: Analyze = () => { throw new Error('Call configureStore({ analyze }) once when the app starts.') }
+/** Person A's app wiring passes the engine in here, so the store never imports it directly. */
+export const configureStore = (deps: { analyze: Analyze }) => { analyze = deps.analyze }
+
+const uid = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`
+const now = () => new Date().toISOString()
+const entry = (action: string, note?: string): HistoryEntry => ({ at: now(), action, ...(note ? { note } : {}) })
+const isUnsure = (s?: string) => !s?.trim() || normal(s) === 'unsure'
+
+type Note = Omit<HistoryEvent, 'id' | 'at'>
+const log = (p: Project, ...notes: Note[]): Project => ({ ...p, history: [...p.history, ...notes.map(n => ({ ...n, id: uid('h'), at: now() }))] })
+const withVersion = (p: Project, label: string): Project => ({ ...p, versions: [...p.versions, { number: (p.versions.at(-1)?.number ?? 0) + 1, label, createdAt: now(), snapshot: snapshotOf(p) }] })
+/** Recalculates everything that depends on requirements. Call after any change to them. */
+const settle = (p: Project): Project => {
+  const requirements = p.requirements.filter(r => !p.removedIds.includes(r.id))
+  return { ...p, requirements, questions: syncQuestions(p, [], requirements), checklist: syncChecklist(p.checklist, requirements) }
+}
+const patchReq = (p: Project, id: string, patch: Partial<Requirement>): Project => ({ ...p, requirements: p.requirements.map(r => (r.id === id ? { ...r, ...patch, id } : r)) })
+const active = (p: Project) => p.messages.filter(m => m.kind !== 'change_request' && !p.archivedMessageIds.includes(m.id))
+const lastOrder = (p: Project) => Math.max(0, ...p.messages.map(m => m.order))
+const addMessage = (p: Project, kind: Message['kind'], text: string): [Project, Message] => {
+  const m: Message = { id: uid('msg'), kind, order: lastOrder(p) + 1, text, createdAt: now() }
+  return [{ ...p, messages: [...p.messages, m] }, m]
+}
+const reanalyse = (p: Project) => { const { project, notes } = reconcile(p, analyze(active(p), { projectType: p.projectType })); return { project: settle(project), notes } }
+
+const matchOf = (d: Pick<Decision, 'freelancerAnswer' | 'clientAnswer'>): Decision['match'] =>
+  d.freelancerAnswer === undefined || d.clientAnswer === undefined ? 'awaiting'
+    : isUnsure(d.freelancerAnswer) || isUnsure(d.clientAnswer) ? 'unresolved'
+      : normal(d.freelancerAnswer) === normal(d.clientAnswer) ? 'matching' : 'conflicting'
+
+export interface Actions {
+  startProject(text: string, options?: { projectType?: ProjectType }): void
+  /** Use after a Deep Check: pass the result of merge(). */
+  loadAnalysis(result: AnalysisResult): void
+  setProjectType(type: ProjectType): void
+  deleteProject(): void
+  clearAllData(): void
+
+  correctRequirement(id: string, patch: Partial<Pick<Requirement, 'title' | 'status' | 'category' | 'description' | 'priority' | 'needsReview'>>): void
+  removeRequirement(id: string): void
+  resolveContradiction(id: string, choose: 'earlier' | 'later'): void
+
+  addReply(text: string): void
+  importClientAnswers(answers: { questionId: string; answer: string }[]): void
+  editMessageSource(messageId: string, text: string): void
+
+  answerQuestion(id: string, answer: string): void
+  editQuestion(id: string, text: string): void
+  moveQuestion(id: string, by: -1 | 1): void
+  removeQuestion(id: string): void
+  addQuestion(text: string, options?: { requirementId?: string; priority?: Question['priority']; id?: string }): void
+
+  recordAnswer(requirementId: string, who: Party, answer: string): void
+  setFinalWording(requirementId: string, wording: string): void
+  approveDecision(requirementId: string, who: Party): void
+
+  editBriefText(key: string, text: string): void
+  resetBriefText(key: string): void
+  addManualItem(section: SectionKey, text: string): void
+  removeManualItem(id: string): void
+
+  toggleChecklist(id: string): void
+  editChecklist(id: string, text: string): void
+  approveChecklist(id: string): void
+  addChecklist(group: ChecklistItem['group'], text: string): void
+  removeChecklist(id: string): void
+
+  agreeScope(): void
+  checkScopeChange(text: string): void
+  setScopeChange(id: string, state: ScopeChange['state']): void
+
+  setDependency(requirementId: string, node: { key: string; label: string; question: string; priority: Question['priority'] }, state: NodeState): void
+  saveVersion(label: string): void
+  restoreVersion(number: number): void
+}
+export interface StoreState extends Actions { project: Project | null; storageError: string | null }
+
+const storage: StateStorage = {
+  getItem: k => { try { return localStorage.getItem(k) } catch { return null } },
+  setItem: (k, v) => {
+    try { localStorage.setItem(k, v); if (useBrief.getState().storageError) useBrief.setState({ storageError: null }) }
+    catch { if (!useBrief.getState().storageError) queueMicrotask(() => useBrief.setState({ storageError: 'Your latest changes could not be saved in this browser. Copy or export the brief before closing.' })) }
+  },
+  removeItem: k => { try { localStorage.removeItem(k) } catch { /* nothing to remove */ } },
+}
+
+export const useBrief = create<StoreState>()(persist((set, get) => {
+  /** Runs an update on the open project. Errors from the engine leave the project untouched. */
+  const edit = (fn: (p: Project) => Project) => { const p = get().project; if (p) set({ project: fn(p) }) }
+
+  return {
+    project: null, storageError: null,
+
+    startProject(text, options) {
+      if (!text.trim()) throw new Error('Paste a client request first.')
+      const m: Message = { id: uid('msg'), kind: 'original', order: 0, text, createdAt: now() }
+      const result = analyze([m], options)
+      const blank: Project = {
+        id: uid('project'), createdAt: now(), mode: result.mode, projectType: options?.projectType ?? result.projectType, messages: [m], archivedMessageIds: [], sourceEdits: [],
+        requirements: [], questions: [], ambiguities: [], contradictions: [], decisions: [], checklist: [], overrides: {}, corrections: {}, aliases: {}, alternatives: {}, removedIds: [], staleIds: [],
+        edits: {}, manualItems: [], dependencies: {}, scopeChanges: [], versions: [], history: [], agreed: null,
+      }
+      const { project } = reconcile(blank, result)
+      set({ project: withVersion(log(settle(project), { type: 'started', text: 'Project started from the original request', messageId: m.id }), 'Initial draft') })
+    },
+    loadAnalysis: result => edit(p => { const { project, notes } = reconcile(p, result); return log(settle(project), ...notes) }),
+    setProjectType: type => edit(p => reanalyse({ ...p, projectType: type }).project),
+    deleteProject: () => set({ project: null }),
+    clearAllData: () => { set({ project: null, storageError: null }); useBrief.persist.clearStorage() },
+
+    correctRequirement: (id, patch) => edit(p => {
+      const next = patchReq({ ...p, corrections: { ...p.corrections, [id]: { ...p.corrections[id], needsReview: false, ...patch, detectedBy: 'user' } }, staleIds: p.staleIds.filter(x => x !== id) }, id, { needsReview: false, ...patch, detectedBy: 'user' })
+      return log(settle(next), { type: 'corrected', text: `You corrected “${next.requirements.find(r => r.id === id)?.title}”`, requirementId: id })
+    }),
+    removeRequirement: id => edit(p => log(settle({ ...p, removedIds: [...p.removedIds, id], staleIds: p.staleIds.filter(x => x !== id) }), { type: 'corrected', text: `You removed “${p.requirements.find(r => r.id === id)?.title}”`, requirementId: id })),
+    resolveContradiction: (id, choose) => edit(p => {
+      const later = p.alternatives[id]
+      const target = id.startsWith('later:') ? p.requirements.find(r => later && id === `later:${r.id}:${later.id}`) : undefined
+      let next: Project = { ...p, contradictions: p.contradictions.map(c => (c.id === id ? { ...c, state: 'resolved' as const } : c)) }
+      if (later && target && choose === 'later') {
+        const { id: _drop, ...patch } = { ...later, needsReview: false }
+        const { [target.id]: _old, ...corrections } = next.corrections
+        next = patchReq({ ...next, corrections, overrides: { ...next.overrides, [target.id]: { patch, afterOrder: lastOrder(p), basis: 'client_reply' } } }, target.id, patch)
+      } else if (target) next = { ...next, overrides: { ...next.overrides, [target.id]: { patch: next.overrides[target.id]?.patch ?? {}, afterOrder: lastOrder(p), basis: next.overrides[target.id]?.basis ?? 'client_reply' } } }
+      return log(settle(next), { type: 'resolved', text: `You settled a contradiction${target ? ` about “${target.title}”` : ''}. The ${choose} statement was used.`, requirementId: target?.id })
+    }),
+
+    addReply: text => edit(p => {
+      if (!text.trim()) return p
+      const [added, m] = addMessage(p, 'reply', text)
+      const { project, notes } = reanalyse(added)
+      const next = log(project, { type: 'reply', text: `${messageLabel(m.id, added.messages)} logged`, messageId: m.id }, ...notes)
+      const settled = notes.filter(n => n.type === 'resolved')
+      return settled.length ? withVersion(next, `${messageLabel(m.id, added.messages)}: ${settled.length} point${settled.length > 1 ? 's' : ''} settled`) : next
+    }),
+    importClientAnswers: answers => edit(p => {
+      const given = answers.flatMap(a => { const q = p.questions.find(x => x.id === a.questionId); return q && !isUnsure(a.answer) ? [{ q, answer: a.answer.trim() }] : [] })
+      if (!given.length) return p
+      let text = ''
+      const spots = given.map(({ q, answer }) => { text += `${text ? '\n\n' : ''}${q.text}\n`; const start = text.length; text += answer; return { q, answer, start, end: text.length } })
+      const [added, m] = addMessage(p, 'reply', text)
+      let next = added
+      const notes: Note[] = [{ type: 'reply', text: `${messageLabel(m.id, added.messages)} imported from the client’s check-in`, messageId: m.id }]
+      for (const { q, answer, start, end } of spots) {
+        next = { ...next, questions: next.questions.map(x => (x.id === q.id ? { ...x, state: 'answered', answer } : x)) }
+        const r = next.requirements.find(x => x.id === q.requirementId)
+        if (!r || q.id.startsWith('dep:') || r.status === 'confirmed') continue
+        const patch: Partial<Requirement> = { status: 'confirmed', quote: answer, description: answer, messageId: m.id, start, end, needsReview: false }
+        next = patchReq({ ...next, overrides: { ...next.overrides, [r.id]: { patch, afterOrder: m.order, basis: 'client_answer' } } }, r.id, patch)
+        notes.push({ type: 'resolved', text: `${messageLabel(m.id, added.messages)} settled “${r.title}”: “${answer}”`, requirementId: r.id, messageId: m.id })
+      }
+      return withVersion(log(settle(next), ...notes), `Client check-in: ${spots.length} answer${spots.length > 1 ? 's' : ''}`)
+    }),
+    editMessageSource: (messageId, text) => edit(p => {
+      const m = p.messages.find(x => x.id === messageId)
+      if (!m || !text.trim() || m.text === text) return p
+      const messages = p.messages.map(x => (x.id === messageId ? { ...x, text } : x))
+      const stale = new Set(p.staleIds)
+      const overrides = { ...p.overrides }
+      const requirements = p.requirements.map(r => {
+        if (r.messageId !== messageId || evidenceHolds(r, messages)) return r
+        const moved = relocate(r, text)
+        const place = moved ? { start: moved.start, end: moved.end } : null
+        if (place) { if (overrides[r.id]?.patch.quote) overrides[r.id] = { ...overrides[r.id], patch: { ...overrides[r.id].patch, ...place } }; return { ...r, ...place } }
+        if (overrides[r.id]?.basis === 'approved') return r
+        stale.add(r.id); delete overrides[r.id]
+        return { ...r, status: 'unclear' as const, needsReview: true, quote: null, messageId: null, start: null, end: null }
+      })
+      const flagged: Project = { ...p, messages, requirements, overrides, staleIds: [...stale], sourceEdits: [...p.sourceEdits, { messageId, previousText: m.text, at: now() }] }
+      const { project, notes } = m.kind === 'change_request' ? { project: settle(flagged), notes: [] } : reanalyse(flagged)
+      const n = stale.size - p.staleIds.length
+      return log(project, { type: 'source_edit', text: `${messageLabel(messageId, messages)} was edited. ${n ? `${n} item${n > 1 ? 's need' : ' needs'} checking.` : 'No quoted wording was lost.'}`, messageId }, ...notes)
+    }),
+
+    answerQuestion: (id, answer) => edit(p => ({ ...p, questions: p.questions.map(q => (q.id === id ? { ...q, answer, state: 'answered' } : q)) })),
+    editQuestion: (id, text) => edit(p => (text.trim() ? { ...p, questions: p.questions.map(q => (q.id === id ? { ...q, text: text.trim() } : q)) } : p)),
+    moveQuestion: (id, by) => edit(p => {
+      const q = p.questions.find(x => x.id === id); if (!q) return p
+      const group = p.questions.filter(x => x.state === 'open' && x.priority === q.priority).sort((a, b) => a.order - b.order)
+      const other = group[group.indexOf(q) + by]
+      if (!other) return p
+      return { ...p, questions: p.questions.map(x => (x.id === q.id ? { ...x, order: other.order } : x.id === other.id ? { ...x, order: q.order } : x)) }
+    }),
+    removeQuestion: id => edit(p => ({ ...p, questions: p.questions.map(q => (q.id === id ? { ...q, state: 'removed' } : q)) })),
+    addQuestion: (text, o) => edit(p => {
+      if (!text.trim() || p.questions.some(q => q.state === 'open' && normal(q.text) === normal(text))) return p
+      return { ...p, questions: [...p.questions.filter(q => q.id !== o?.id), { id: o?.id ?? uid('own:q'), requirementId: o?.requirementId ?? '', text: text.trim(), type: 'text', priority: o?.priority ?? 'important', order: Math.max(-1, ...p.questions.map(q => q.order)) + 1, state: 'open' }] }
+    }),
+
+    recordAnswer: (requirementId, who, answer) => edit(p => {
+      const old: Decision = p.decisions.find(d => d.requirementId === requirementId) ?? { requirementId, match: 'awaiting', approvedBy: [], history: [] }
+      const d: Decision = { ...old, [who === 'client' ? 'clientAnswer' : 'freelancerAnswer']: answer, approvedBy: [], finalWording: undefined, history: [...old.history, entry(`${who} answered`)] }
+      d.match = matchOf(d)
+      if (d.match === 'matching') d.finalWording = d.clientAnswer
+      return { ...p, decisions: [...p.decisions.filter(x => x.requirementId !== requirementId), d] }
+    }),
+    setFinalWording: (requirementId, wording) => edit(p => ({ ...p, decisions: p.decisions.map(d => (d.requirementId === requirementId ? { ...d, finalWording: wording.trim() || undefined, approvedBy: [], history: [...d.history, entry('wording proposed', wording.trim())] } : d)) })),
+    approveDecision: (requirementId, who) => edit(p => {
+      const d = p.decisions.find(x => x.requirementId === requirementId)
+      if (!d?.finalWording || d.approvedBy.includes(who)) return p
+      const done: Decision = { ...d, approvedBy: [...d.approvedBy, who], history: [...d.history, entry(`${who} approved`, d.finalWording)] }
+      const next: Project = { ...p, decisions: p.decisions.map(x => (x === d ? done : x)) }
+      if (done.approvedBy.length < 2) return next
+      const r = p.requirements.find(x => x.id === requirementId)
+      if (!r) return next
+      const patch: Partial<Requirement> = { status: 'confirmed', description: d.finalWording, quote: null, messageId: null, start: null, end: null, needsReview: false }
+      const { [r.id]: _drop, ...corrections } = p.corrections
+      const approved = patchReq({ ...next, corrections, staleIds: p.staleIds.filter(x => x !== r.id), overrides: { ...p.overrides, [r.id]: { patch, afterOrder: lastOrder(p), basis: 'approved' } } }, r.id, patch)
+      return withVersion(log(settle(approved), { type: 'approved', text: `Both sides approved “${r.title}”: ${d.finalWording}`, requirementId }), `${r.title} approved`)
+    }),
+
+    editBriefText: (key, text) => edit(p => ({ ...p, edits: { ...p.edits, [key]: text } })),
+    resetBriefText: key => edit(p => { const { [key]: _drop, ...edits } = p.edits; return { ...p, edits } }),
+    addManualItem: (section, text) => edit(p => (text.trim() ? { ...p, manualItems: [...p.manualItems, { id: uid('own'), section, text: text.trim() }] } : p)),
+    removeManualItem: id => edit(p => ({ ...p, manualItems: p.manualItems.filter(i => i.id !== id) })),
+
+    toggleChecklist: id => edit(p => ({ ...p, checklist: p.checklist.map(i => (i.id === id && !i.proposed ? { ...i, done: !i.done } : i)) })),
+    editChecklist: (id, text) => edit(p => (text.trim() ? { ...p, checklist: p.checklist.map(i => (i.id === id ? { ...i, text: text.trim() } : i)) } : p)),
+    approveChecklist: id => edit(p => ({ ...p, checklist: p.checklist.map(i => (i.id === id ? { ...i, proposed: false } : i)) })),
+    addChecklist: (group, text) => edit(p => (text.trim() ? { ...p, checklist: [...p.checklist, { id: uid('own:c'), requirementId: '', group, text: text.trim(), proposed: false, done: false }] } : p)),
+    removeChecklist: id => edit(p => ({ ...p, checklist: p.checklist.filter(i => i.id !== id) })),
+
+    agreeScope: () => edit(p => {
+      const v = withVersion(p, p.agreed ? 'Updated scope agreed' : 'Scope agreed')
+      return log({ ...v, agreed: { at: now(), version: v.versions.at(-1)!.number, requirements: structuredClone(p.requirements) } }, { type: 'agreed', text: `Scope agreed as version ${v.versions.at(-1)!.number}` })
+    }),
+    checkScopeChange: text => edit(p => {
+      if (!p.agreed || !text.trim()) return p
+      const [added, m] = addMessage(p, 'change_request', text)
+      const changes = compareScope(m, analyze([m], { projectType: p.projectType }).requirements, p.agreed.requirements)
+      return log({ ...added, scopeChanges: [...added.scopeChanges, ...changes] }, { type: 'scope', text: `${messageLabel(m.id, added.messages)} compared with the agreed scope`, messageId: m.id })
+    }),
+    setScopeChange: (id, state) => edit(p => {
+      const c = p.scopeChanges.find(x => x.id === id)
+      if (!c || c.state === 'accepted' || c.state === state) return p
+      let next: Project = { ...p, scopeChanges: p.scopeChanges.map(x => (x === c ? { ...c, state } : x)) }
+      if (state === 'accepted') {
+        const o = c.originalRequirementId
+        const order = p.messages.find(m => m.id === c.newEvidence.messageId)?.order ?? lastOrder(p)
+        if (c.type === 'removed' && o) next = { ...next, removedIds: [...next.removedIds, o], requirements: [...next.requirements, c.requirement] }
+        else if (c.type === 'reversed_exclusion' && o) next = { ...next, removedIds: [...next.removedIds, o], requirements: [...next.requirements, c.requirement] }
+        else if ((c.type === 'modified' || (c.type === 'needs_clarification' && o)) && o) {
+          const { id: _drop, ...patch } = c.requirement
+          const { [o]: _old, ...corrections } = next.corrections
+          next = patchReq({ ...next, corrections, overrides: { ...next.overrides, [o]: { patch, afterOrder: order, basis: 'scope_change' } } }, o, patch)
+        } else if (c.type !== 'included') next = { ...next, requirements: [...next.requirements, c.requirement] }
+        next = withVersion(settle(next), `Draft: ${c.requirement.title}`)
+      }
+      return log(next, { type: 'scope', text: `“${c.requirement.title}” ${{ accepted: 'added to the draft', rejected: 'rejected', discuss: 'marked for discussion', deferred: 'deferred', pending: 'reopened' }[state]}` })
+    }),
+
+    setDependency: (requirementId, node, state) => {
+      edit(p => ({ ...p, dependencies: { ...p.dependencies, [`${requirementId}:${node.key}`]: state } }))
+      const id = `dep:${requirementId}:${node.key}`
+      const q = get().project?.questions.find(x => x.id === id)
+      if (q?.state === 'answered') return
+      if (state === 'not_required') { if (q) get().removeQuestion(id) }
+      else { if (q) edit(p => ({ ...p, questions: p.questions.filter(x => x.id !== id) })); get().addQuestion(node.question, { id, requirementId, priority: state === 'later' ? 'later' : node.priority }) }
+    },
+    saveVersion: label => edit(p => withVersion(p, label.trim() || 'Saved draft')),
+    restoreVersion: number => edit(p => {
+      const v = p.versions.find(x => x.number === number); if (!v) return p
+      const { messageIds, ...draft } = structuredClone(v.snapshot)
+      const back = { ...p, ...draft, archivedMessageIds: p.messages.filter(m => m.kind !== 'change_request' && !messageIds.includes(m.id)).map(m => m.id) }
+      return withVersion(log(back, { type: 'restored', text: `Version ${number} restored as a draft. Every message is still in the history.` }), `Restored from version ${number}`)
+    }),
+  }
+}, { name: 'briefready:project', version: 1, storage: createJSONStorage(() => storage), partialize: s => ({ project: s.project }) as StoreState }))
+
+export { openQuestions } from './logic/reconcile'
+export { readiness, WEIGHT } from './logic/readiness'
+export { messageLabel } from './logic/evidence'
