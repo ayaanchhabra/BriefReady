@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { buildModel, type Block } from './buildModel';
-import type { Message, Requirement } from './temp/types';
+import type { Message, Requirement } from '@briefready/shared';
 
 const hatch = { backgroundImage: 'repeating-linear-gradient(45deg, transparent 0 8px, rgba(217,119,6,.14) 8px 16px)' };
 

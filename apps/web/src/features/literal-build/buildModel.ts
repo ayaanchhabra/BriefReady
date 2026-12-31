@@ -1,4 +1,4 @@
-import type { Message, Requirement } from './temp/types';
+import type { Message, Requirement } from '@briefready/shared';
 
 export type BlockKind = 'page' | 'form' | 'photos' | 'item' | 'hole';
 export interface Block { kind: BlockKind; req: Requirement }
