@@ -1,0 +1,16 @@
+{
+  "name": "@briefready/nlp-engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@briefready/shared": "workspace:*",
+    "chrono-node": "^2.10.4",
+    "compromise": "^14.22.1"
+  }
+}

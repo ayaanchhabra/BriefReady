@@ -1,0 +1,15 @@
+{
+  "name": "briefready",
+  "private": true,
+  "packageManager": "pnpm@12.31.0",
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build"
+  },
+  "devDependencies": {
+    "typescript": "~7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
