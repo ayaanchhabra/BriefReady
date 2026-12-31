@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { answerText, compare, isComplete, summarise, OTHER, UNSURE, type Answer } from './match';
-import type { Scenario } from './temp/scenarios';
+import type { Scenario } from './scenarios';
 
 type Who = 'freelancer' | 'client';
 export interface Approved { requirementId: string; finalWording: string; freelancerAnswer: string; clientAnswer: string }
-interface Props { scenarios: Scenario[]; onApproved?: (decision: Approved) => void }
+/** Both sides' answers in words, by requirement. Called once, when they are revealed. */
+export type OnCompared = (answers: { requirementId: string; freelancer: string; client: string }[]) => void
+interface Props { scenarios: Scenario[]; onCompared?: OnCompared; onApproved?: (decision: Approved) => void }
 
 const button = 'rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-40';
 const box = 'rounded-lg border border-slate-300 p-4 dark:border-slate-600';
@@ -42,7 +44,7 @@ function Result({ scenario, f, c, onApproved }: { scenario: Scenario; f?: Answer
   );
 }
 
-export default function Expectations({ scenarios, onApproved }: Props) {
+export default function Expectations({ scenarios, onCompared, onApproved }: Props) {
   const [step, setStep] = useState<Who | 'handoff' | 'reveal'>('freelancer');
   const [answers, setAnswers] = useState<Record<Who, Record<string, Answer>>>({ freelancer: {}, client: {} });
   const page = 'mx-auto max-w-2xl space-y-4 p-4 text-left text-slate-900 dark:text-slate-100';
@@ -90,7 +92,11 @@ export default function Expectations({ scenarios, onApproved }: Props) {
         </fieldset>
       ))}
       <button className={button} disabled={!scenarios.every(x => isComplete(mine[x.id]))}
-        onClick={() => { window.scrollTo(0, 0); setStep(step === 'freelancer' ? 'handoff' : 'reveal'); }}>
+        onClick={() => {
+          window.scrollTo(0, 0);
+          if (step === 'client') onCompared?.(scenarios.map(x => ({ requirementId: x.requirementId, freelancer: answerText(answers.freelancer[x.id]), client: answerText(answers.client[x.id]) })));
+          setStep(step === 'freelancer' ? 'handoff' : 'reveal');
+        }}>
         Submit my answers
       </button>
     </main>

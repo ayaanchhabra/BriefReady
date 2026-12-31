@@ -1,35 +1,106 @@
-import { useState, type ReactNode } from 'react';
-import type { AnalysisResult, Message } from '@briefready/shared';
-import bakery from '../../../../../packages/shared/src/fixtures/bakery.json';
-import LiteralBuild from './LiteralBuild';
-import VisualResolver from '../visual-resolver/VisualResolver';
-import Expectations from '../expectations/Expectations';
-import Remote from '../expectations/Remote';
-import { scenarios } from '../expectations/temp/scenarios';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { openQuestions, useBrief, type Project } from '../../store';
 import Checkin from '../checkin/Checkin';
+import { buildDisputes } from '../disputes/templates';
 import Disputes from '../disputes/Disputes';
-import { disputes } from '../disputes/temp/disputes';
+import Expectations, { type OnCompared } from '../expectations/Expectations';
+import Remote from '../expectations/Remote';
+import { buildScenarios } from '../expectations/scenarios';
+import type { Aspect } from '../visual-resolver/styles';
+import VisualResolver from '../visual-resolver/VisualResolver';
+import LiteralBuild from './LiteralBuild';
 
-// Sample data until D's store is connected.
-const result = bakery as AnalysisResult;
-const messages: Message[] = [{ id: 'm1', kind: 'original', order: 0, createdAt: '', text: "Need a modern website for my bakery. It should have a menu page and a contact form. I'll send the photos. Need it ASAP." }];
+const DependencyGraph = lazy(() => import('../dependencies/DependencyGraph').then(m => ({ default: m.DependencyGraph })));
+const button = 'rounded-lg border border-slate-400 px-3 py-1.5 text-sm';
 
-function ExpectationsPage() {
-  const [online, setOnline] = useState(window.location.hash.length > 1);
-  if (window.location.hash.length > 1) return <Remote scenarios={scenarios} />;
+const NoProject = () => (
+  <main className="mx-auto max-w-2xl space-y-3 p-4">
+    <h1 className="text-2xl font-bold">No project yet</h1>
+    <p>Paste a client request on the <Link className="underline" to="/">home page</Link> first.</p>
+  </main>
+);
+
+function BuildPage() {
+  const p = useBrief(s => s.project);
+  if (!p) return <NoProject />;
+  const approved = Object.keys(p.overrides).filter(id => p.overrides[id].basis === 'approved');
+  const look = p.requirements.filter(r => r.id.startsWith('look:')).map(r => ({ aspect: r.id.slice(5) as Aspect, value: r.description }));
+  return (
+    <main className="space-y-8 pb-8">
+      <LiteralBuild type={p.projectType} requirements={p.requirements} messages={p.messages} approvedIds={approved} />
+      <VisualResolver key={p.id} initial={look} onChange={parts => useBrief.getState().setLook(parts)} />
+      <section className="mx-auto max-w-5xl rounded-2xl bg-slate-50 p-4 text-slate-900">
+        <h2 className="mb-3 text-2xl font-bold">Decisions behind each feature</h2>
+        <Suspense fallback={<p role="status">Loading the map…</p>}><DependencyGraph /></Suspense>
+      </section>
+    </main>
+  );
+}
+
+/** Keeps both answers. Conflicts stay open until both sides approve one wording. */
+const saveAnswers: OnCompared = answers => {
+  const { project, recordAnswer } = useBrief.getState();
+  for (const a of answers) if (project?.requirements.some(r => r.id === a.requirementId)) {
+    recordAnswer(a.requirementId, 'freelancer', a.freelancer);
+    recordAnswer(a.requirementId, 'client', a.client);
+  }
+};
+
+function Compare({ p }: { p: Project }) {
+  const [online, setOnline] = useState(false);
+  // Fixed at the start, so approving one decision does not remove the others from the screen.
+  const [scenarios] = useState(() => buildScenarios(p));
   return (
     <>
-      <p style={{ padding: 16 }}>
-        Sample data. <button onClick={() => setOnline(!online)}>{online ? 'Use one device instead' : 'Use two devices instead'}</button>
-      </p>
-      {online ? <Remote scenarios={scenarios} /> : <Expectations scenarios={scenarios} />}
+      <p className="mx-auto max-w-2xl p-4 pb-0"><button className={button} onClick={() => setOnline(!online)}>{online ? 'Use one device instead' : 'Use two devices instead'}</button></p>
+      {online ? <Remote scenarios={scenarios} onCompared={saveAnswers} /> : (
+        <Expectations scenarios={scenarios} onCompared={saveAnswers} onApproved={d => {
+          const { setFinalWording, approveDecision } = useBrief.getState();
+          setFinalWording(d.requirementId, d.finalWording);
+          approveDecision(d.requirementId, 'freelancer');
+          approveDecision(d.requirementId, 'client');
+        }} />
+      )}
+    </>
+  );
+}
+function ExpectationsPage() {
+  const p = useBrief(s => s.project);
+  // A link from the freelancer or client must open without a project in this browser.
+  const [linked] = useState(window.location.hash.length > 1);
+  if (linked) return <Remote scenarios={[]} onCompared={p ? saveAnswers : undefined} />;
+  return p ? <Compare key={p.id} p={p} /> : <NoProject />;
+}
+
+function CheckinPage() {
+  const p = useBrief(s => s.project);
+  const [all, setAll] = useState(false);
+  const open = p ? openQuestions(p) : [];
+  const own = window.location.hash.length <= 1;
+  if (!p && own) return <NoProject />;
+  return (
+    <>
+      {own && open.length > 5 && <p className="mx-auto max-w-xl p-4 pb-0"><button className={button} onClick={() => setAll(!all)}>{all ? 'Send only the top 5 questions' : `Send all ${open.length} questions`}</button></p>}
+      <Checkin
+        questions={all ? open : open.slice(0, 5)}
+        matches={replies => replies.filter(r => r.answer !== 'Unsure' && open.some(q => q.id === r.id)).length}
+        onImport={replies => useBrief.getState().importClientAnswers(replies.map(r => ({ questionId: r.id, answer: r.answer })))}
+      />
     </>
   );
 }
 
+function DisputesPage() {
+  const p = useBrief(s => s.project);
+  if (!p) return <NoProject />;
+  return <Disputes disputes={buildDisputes(p)} isAdded={text => p.questions.some(q => q.state === 'open' && q.text === text)}
+    onAddQuestion={(requirementId, text) => useBrief.getState().addQuestion(text, { requirementId })} />;
+}
+
 export const personCPages: Record<string, ReactNode> = {
-  '/build': <><LiteralBuild requirements={result.requirements} messages={messages} /><VisualResolver /></>,
+  '/build': <BuildPage />,
   '/expectations': <ExpectationsPage />,
-  '/checkin': <Checkin questions={result.questions.filter(q => q.state === 'open')} />,
-  '/disputes': <Disputes disputes={disputes} />,
+  '/checkin': <CheckinPage />,
+  '/disputes': <DisputesPage />,
 };

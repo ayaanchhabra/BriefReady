@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createSession, remoteReady, submitClient, viewSession, type Session } from '../../lib/supabase/sessions';
 import { answerText, compare, isComplete, summarise, OTHER, UNSURE, type Answer } from './match';
-import type { Scenario } from './temp/scenarios';
+import type { Scenario } from './scenarios';
+import type { OnCompared } from './Expectations';
 
 type Answers = Record<string, Answer>;
 const page = 'mx-auto max-w-2xl space-y-4 p-4 text-left text-slate-900 dark:text-slate-100';
@@ -9,12 +10,13 @@ const button = 'rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabl
 const box = 'rounded-lg border border-slate-300 p-4 dark:border-slate-600';
 const linkFor = (token: string) => `${window.location.href.split('#')[0]}#${token}`;
 
-export default function Remote({ scenarios }: { scenarios: Scenario[] }) {
+export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[]; onCompared?: OnCompared }) {
   const [token, setToken] = useState(window.location.hash.slice(1));
   const [session, setSession] = useState<Session<Scenario, Answers> | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [clientLink, setClientLink] = useState('');
   const [note, setNote] = useState('');
+  const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -78,6 +80,10 @@ export default function Remote({ scenarios }: { scenarios: Scenario[] }) {
             <p className="font-semibold capitalize">{results[i]}</p>
           </section>
         ))}
+        {session.role === 'freelancer' && onCompared && <>
+          <button className={button} disabled={saved} onClick={() => { onCompared(session.scenarios.map(s => ({ requirementId: s.requirementId, freelancer: answerText(session.freelancer![s.id]), client: answerText(session.client![s.id]) }))); setSaved(true); }}>{saved ? 'Saved to your project' : 'Save these answers to my project'}</button>
+          <p>Nothing is agreed yet. Confirm the final wording with your client, then log their reply on the Brief page.</p>
+        </>}
       </main>
     );
   }
