@@ -1,37 +1,42 @@
-import type { AnalysisResult, Message, ProjectType } from "@briefready/types";
+import type { AnalysisResult, Message, ProjectType, Question, Requirement } from "@briefready/types";
 import { contradictions } from "./contradictions";
-import { findVague } from "./lexicon";
-import { detectType, missing } from "./rubrics";
+import { findVague, VAGUE } from "./lexicon";
+import { answerType, detectType, missing } from "./rubrics";
 import { extract } from "./rules";
 import { verifyEvidence } from "./verify";
 
 const RANK = { dealbreaker: 0, important: 1, later: 2 };
+const byQuestion = new Map(VAGUE.map((v) => [v.question, { type: v.type, options: v.options }]));
+
+/** Every open question, most important first. Screens show about five at a time. */
+export function questionsFor(requirements: Requirement[]): Question[] {
+  const dated = requirements.some((r) => r.category === "deadline" && r.status === "confirmed");
+  const asked = new Set<string>();
+  return requirements
+    .filter((r) => r.status !== "confirmed" && r.clarificationQuestion && !(dated && r.category === "deadline"))
+    .filter((r) => !asked.has(r.clarificationQuestion!) && asked.add(r.clarificationQuestion!))
+    .sort((a, b) => RANK[a.priority] - RANK[b.priority])
+    .map((r, order) => {
+      const text = r.clarificationQuestion!;
+      const { type, options } = answerType(text) ?? byQuestion.get(text) ?? { type: "text" as const, options: undefined };
+      return { id: "q:" + r.id, requirementId: r.id, text, type, ...(options ? { options } : {}), priority: r.priority, order, state: "open" };
+    });
+}
 
 export function analyze(messages: Message[], options: { projectType?: ProjectType } = {}): AnalysisResult {
   const text = messages.map((m) => m.text).join("\n");
-  const projectType = options.projectType ?? detectType(text);
   const found = verifyEvidence(messages.flatMap(extract), messages);
-  const requirements = text.trim() ? [...found, ...missing(projectType, text)] : [];
-  const hasDate = found.some((r) => r.category === "deadline" && r.status === "confirmed");
-
-  const questions = requirements
-    .filter((r) => r.status !== "confirmed" && r.clarificationQuestion && !(hasDate && r.category === "deadline"))
-    .sort((a, b) => RANK[a.priority] - RANK[b.priority])
-    .slice(0, 5)
-    .map((r, i) => ({
-      id: "q:" + r.id, requirementId: r.id, text: r.clarificationQuestion!,
-      type: r.category === "deadline" ? "date" as const : "text" as const,
-      priority: r.priority, order: i + 1, state: "open" as const,
-    }));
+  const projectType = options.projectType ?? detectType(text, found);
+  const requirements = text.trim() ? [...found, ...verifyEvidence(missing(projectType, messages, found), messages)] : [];
 
   const ambiguities = found.flatMap((r) => {
-    const hit = r.quote ? findVague(r.quote).find((h) => h.phrase === r.quote) : undefined;
+    const hit = r.status === "unclear" && r.quote ? findVague(r.quote).find((h) => h.phrase === r.quote) : undefined;
     return hit ? [{
       requirementId: r.id, phrase: hit.phrase, reason: hit.entry.reason,
       interpretations: hit.entry.interpretations, consequences: hit.entry.consequences,
-      relatedDecisions: hit.entry.decisions, questions: [hit.entry.question],
+      relatedDecisions: hit.entry.decisions, questions: [r.clarificationQuestion ?? hit.entry.question],
     }] : [];
   });
 
-  return { projectType, mode: "quick", requirements, ambiguities, questions, contradictions: contradictions(messages, found) };
+  return { projectType, mode: "quick", requirements, ambiguities, questions: questionsFor(requirements), contradictions: contradictions(messages, found) };
 }

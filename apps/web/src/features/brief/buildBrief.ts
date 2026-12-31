@@ -2,6 +2,7 @@ import type { Requirement, Status } from '@briefready/shared'
 import type { Project, SectionKey } from '../../store/logic/types'
 import { messageLabel } from '../../store/logic/evidence'
 import { openQuestions } from '../../store/logic/reconcile'
+import { normal } from '../../store/logic/topics'
 import { inConflict } from '../../store/logic/readiness'
 
 export const TBC = 'To be confirmed'
@@ -19,14 +20,19 @@ const PLACE: Record<string, SectionKey> = {
   client_responsibility: 'client', content: 'client', content_ownership: 'client', freelancer_responsibility: 'freelancer', constraint: 'constraints', deadline: 'deadline', budget: 'budget',
   exclusion: 'exclusions', design: 'design', acceptance: 'acceptance',
 }
-const SHOW_TITLE = new Set(['page_count', 'content_ownership', 'domain_hosting', 'revision_limit', 'maintenance', 'mobile_responsive'])
+/** "Page count: 5 pages" when the title does not already say it, otherwise just the title. */
+export function requirementText(r: Requirement) {
+  const value = r.quote ?? r.description
+  if (['deadline', 'budget', 'design', 'acceptance'].includes(r.category)) return value || r.title
+  return !value || r.detectedBy === 'user' || ` ${normal(r.title)} `.includes(` ${normal(value)} `) ? r.title : `${r.title}: ${value}`
+}
 
 /** Client-safe by construction: this file must never import the risk radar. */
 export function buildBrief(p: Project): Brief {
   const settled = (r: Requirement) => r.status === 'confirmed' && !r.needsReview && !inConflict(r, p)
   const item = (r: Requirement): BriefItem => {
     const edited = p.edits[r.id] !== undefined
-    const base = SHOW_TITLE.has(r.category) ? `${r.title}: ${r.description || r.quote}` : ['deadline', 'budget', 'design'].includes(r.category) ? r.description || r.quote || r.title : r.title
+    const base = requirementText(r)
     const both = p.overrides[r.id]?.basis === 'approved'
     return { key: r.id, requirementId: r.id, text: p.edits[r.id] ?? base, status: 'confirmed', quote: r.quote, edited, source: r.quote ? messageLabel(r.messageId, p.messages) : both ? 'Approved by both sides' : 'Confirmed by you' }
   }

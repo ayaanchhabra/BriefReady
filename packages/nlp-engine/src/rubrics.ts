@@ -1,73 +1,130 @@
-import type { Priority, ProjectType, Requirement } from "@briefready/types";
+import type { Message, Priority, ProjectType, Question, Requirement } from "@briefready/types";
+import { split } from "./split";
 
-export function detectType(text: string): ProjectType {
-  const types: [ProjectType, RegExp][] = [
-    ["mobile_app", /\b(mobile app|android|ios|app)\b/i],
-    ["website", /\b(website|web site|landing page)\b/i],
-    ["graphic_design", /\b(logo|poster|brochure|banner|flyer)\b/i],
-    ["video_editing", /\b(video|reel|footage)\b/i],
-    ["social_media", /\b(instagram|social media|facebook)\b/i],
-    ["content_writing", /\b(blog|article|copywriting)\b/i],
-    ["photography", /\b(photoshoot|photography|photographer)\b/i],
-  ];
-  return types.find(([, pattern]) => pattern.test(text))?.[0] ?? "other";
+const TYPES: [ProjectType, RegExp][] = [
+  ["mobile_app", /\b(?:mobile apps?|android|ios|apps?)\b/i],
+  ["website", /\b(?:web ?sites?|web apps?|landing pages?)\b/i],
+  ["graphic_design", /\b(?:logos?|posters?|brochures?|banners?|flyers?|business cards?)\b/i],
+  ["video_editing", /\b(?:videos?|reels?)\b/i],
+  ["content_writing", /\b(?:blog posts?|blog articles?|articles?|blogs|product descriptions?|copywriting)\b/i],
+];
+const HINTS: [ProjectType, RegExp][] = [
+  ["social_media", /\b(?:instagram|social media|facebook|linkedin)\b/i],
+  ["photography", /\b(?:photo ?shoot|photography|photographer)\b/i],
+  ["content_writing", /\bblog\b/i],
+  ["website", /\b(?:site|page)\b/i],
+  ["video_editing", /\bfootage\b/i],
+];
+
+/** Uses the first thing the client asks for, then falls back to hints in the whole text. */
+export function detectType(text: string, found: Requirement[] = []): ProjectType {
+  if (found.some((r) => r.category === "frequency")) return "social_media";
+  for (const r of found.filter((x) => x.category === "deliverable")) {
+    if (/\bphotos?\b/i.test(r.quote!)) return "photography";
+    if (/\bposts?\b/i.test(r.quote!) && !/blog/i.test(r.quote!)) return "social_media";
+    const type = TYPES.find(([, pattern]) => pattern.test(r.quote!))?.[0];
+    if (type) return type;
+  }
+  return [...HINTS, ...TYPES].find(([, pattern]) => pattern.test(text))?.[0] ?? "other";
 }
 
-type Item = [key: string, title: string, priority: Priority, covered: RegExp, question: string];
-const deadline: Item = ["deadline", "Deadline", "dealbreaker", /\b(deadline|asap|jaldi|today|tomorrow|week|month|by \d)/i, "What exact delivery date?"];
-const revisions: Item = ["revisions", "Revision limit", "important", /\brevisions?\b/i, "How many revision rounds are included?"];
+interface Item { key: string; category: string; title: string; priority: Priority; mention: RegExp; question: string; type: Question["type"]; options?: string[]; }
+const NEVER = /(?!)/;
+const item = (key: string, title: string, priority: Priority, mention: RegExp, question: string, type: Question["type"] | string[] = "text", category = key): Item =>
+  ({ key, category, title, priority, mention, question, ...(Array.isArray(type) ? { type: "single", options: type } : { type }) });
+const WHO = ["The client", "The freelancer"];
+
+const deadline = item("deadline", "Deadline", "dealbreaker", /\b(?:deadline|due date|launch date)\b/i, "What exact delivery date do you need?", "date");
+const revisions = item("revisions", "Revision limit", "important", /\brevisions?\b/i, "How many rounds of changes are included?", "number", "revision_limit");
+const acceptance = item("acceptance", "Acceptance criteria", "later", /\b(?:approve|sign[- ]off)\b/i, "How will you check that the work is finished?");
+const audience = item("audience", "Target audience", "important", /\b(?:audience|for (?:kids|children|students|women|men|teenagers))\b/i, "Who is it for?");
 
 const RUBRICS: Record<ProjectType, Item[]> = {
   website: [
-    ["page_count", "Page count", "dealbreaker", /\b(\d+|one|two|three|four|five|six)[- ]pages?\b/i, "How many pages in total?"],
-    ["content", "Page text", "dealbreaker", /\b(text|content|copy)\b/i, "Who provides the text?"],
-    ["hosting", "Domain and hosting", "important", /\b(domain|hosting)\b/i, "Who handles domain and hosting?"],
-    ["design", "Design preference", "important", /\b(design|modern|colou?rs?|style)\b/i, "Do you have design references?"],
-    ["responsive", "Mobile support", "important", /\b(responsive|mobile|phone)\b/i, "Must it work on phones?"],
-    ["maintenance", "Maintenance", "later", /\bmaintenance\b/i, "Do you need maintenance after launch?"],
-    ["acceptance", "Acceptance criteria", "later", /\b(accept|approve|sign[- ]off)/i, "How will you approve the work?"],
+    item("page_count", "Page count", "dealbreaker", NEVER, "How many pages in total?", "number"),
+    item("page_names", "Page names", "important", NEVER, "Which pages do you need?", "text", "page"),
+    item("functionality", "Required functions", "important", NEVER, "What should visitors be able to do on the website?", "text", "feature"),
+    item("content", "Page text", "dealbreaker", /\b(?:text|content|copy|writing)\b/i, "Who writes the text for the pages?", WHO, "content_ownership"),
+    item("hosting", "Domain and hosting", "important", /\b(?:domain|hosting)\b/i, "Who buys and renews the domain and hosting?", WHO, "domain_hosting"),
+    item("design", "Design preference", "important", /\b(?:colou?rs?|styles?|theme|fonts?|minimal)\b/i, "Which look fits best?", ["Clean and simple", "Bold and colourful", "Dark and premium", "Warm and traditional"]),
+    item("responsive", "Mobile support", "important", /\b(?:mobiles?|phones?|tablets?)\b/i, "Must it work well on phones?", "yes_no", "mobile_responsive"),
     deadline, revisions,
+    item("maintenance", "Maintenance", "later", /\bmaint(?:ain|enance)\b/i, "Do you need updates and support after launch?", "yes_no"),
+    acceptance,
   ],
   mobile_app: [
-    ["platforms", "Platforms", "dealbreaker", /\b(android|ios|iphone)\b/i, "Android, iOS or both?"],
-    ["auth", "Authentication", "dealbreaker", /\b(login|sign ?up|auth)/i, "Do users need to log in?"],
-    ["roles", "User roles", "important", /\b(admin|roles?)\b/i, "What user roles are needed?"],
-    ["permissions", "Permissions", "later", /\b(permission|camera|location)/i, "Which phone permissions are needed?"],
-    ["offline", "Offline use", "important", /\boffline\b/i, "Must it work offline?"],
-    ["notifications", "Notifications", "later", /\bnotif/i, "Do you need notifications?"],
-    ["storage", "Data storage", "important", /\b(database|storage|cloud)\b/i, "What data must be stored?"],
-    ["deployment", "Store publishing", "important", /\b(play store|app store|publish|deploy)/i, "Who publishes the app?"],
-    deadline,
+    item("platforms", "Platforms", "dealbreaker", NEVER, "Which phones should the app work on?", ["Android", "iPhone", "Both"]),
+    item("auth", "Login", "dealbreaker", /\b(?:log ?in|sign ?in|sign ?up|accounts?)\b/i, "Do people need an account to use the app?", "yes_no"),
+    item("roles", "User roles", "important", /\b(?:admin|roles?|staff)\b/i, "Are there different types of user, such as admin and customer?", "yes_no"),
+    item("storage", "Data storage", "important", /\b(?:database|storage|cloud|save data)\b/i, "Which information must the app save?"),
+    item("offline", "Offline use", "important", /\boffline\b/i, "Must it work without internet?", "yes_no"),
+    item("deployment", "Store publishing", "important", /\b(?:play store|app store|publish)\b/i, "Who publishes the app in the app store?", WHO),
+    deadline, revisions,
+    item("notifications", "Notifications", "later", /\bnotifications?\b/i, "Should the app send notifications?", "yes_no"),
+    item("permissions", "Permissions", "later", /\b(?:permissions?|camera|gps|location)\b/i, "Does the app need the camera, location or contacts?"),
+    acceptance,
   ],
   graphic_design: [
-    ["brand", "Brand guidelines", "important", /\bbrand/i, "Do you have brand guidelines?"],
-    ["audience", "Target audience", "important", /\b(audience|customers)\b/i, "Who is the audience?"],
-    ["formats", "File formats", "important", /\b(png|svg|pdf|jpe?g|format)\b/i, "Which file formats?"],
-    ["source", "Source files", "important", /\bsource files?\b/i, "Do you need editable source files?"],
-    ["concepts", "Concepts", "dealbreaker", /\bconcepts?\b/i, "How many concepts?"],
-    ["print", "Print needs", "later", /\bprint/i, "Will it be printed?"],
-    revisions, deadline,
+    item("concepts", "Concepts", "dealbreaker", /\b(?:concepts?|options)\b/i, "How many different concepts do you want to see?", "number"),
+    revisions, deadline, audience,
+    item("brand", "Brand guidelines", "important", /\bbrand/i, "Do you already have brand colours or fonts?", "yes_no"),
+    item("formats", "File formats", "important", /\bformats?\b/i, "Which file formats do you need?"),
+    item("source", "Editable files", "important", /\b(?:source|editable|working) files?\b/i, "Do you need the editable files?", "yes_no"),
+    item("print", "Print needs", "later", /\bprint/i, "Will it be printed?", "yes_no"),
   ],
   video_editing: [
-    ["duration", "Duration", "dealbreaker", /\b\d+\s?(sec|min|second|minute)/i, "How long is the final video?"],
-    ["ratio", "Aspect ratio", "important", /\b(16:9|9:16|1:1|vertical|horizontal)\b/i, "Which aspect ratio?"],
-    ["resolution", "Resolution", "later", /\b(1080p?|4k|720p?)\b/i, "Which resolution?"],
-    ["subtitles", "Subtitles", "important", /\b(subtitles?|captions?)\b/i, "Do you need subtitles?"],
-    ["style", "Editing style", "important", /\bstyle\b/i, "What editing style?"],
-    ["footage", "Source footage", "dealbreaker", /\bfootage\b/i, "Who provides the footage?"],
-    ["format", "Delivery format", "later", /\b(mp4|mov|format)\b/i, "Which delivery format?"],
+    item("duration", "Duration", "dealbreaker", /\b(?:length|duration|short|long)\b/i, "How long should the final video be?"),
+    item("footage", "Source footage", "dealbreaker", /\b(?:footage|clips?|raw)\b/i, "Who provides the footage?", WHO),
+    deadline, revisions,
+    item("ratio", "Aspect ratio", "important", NEVER, "Which shape should the video be?", ["Vertical (9:16)", "Wide (16:9)", "Square (1:1)"]),
+    item("subtitles", "Subtitles", "important", /\b(?:subtitles?|captions?)\b/i, "Do you need subtitles?", "yes_no"),
+    item("style", "Editing style", "important", /\bstyles?\b/i, "Can you share a video with the style you like?"),
+    item("resolution", "Resolution", "later", NEVER, "Which resolution do you need?", ["1080p", "4K"]),
+    item("format", "Delivery format", "later", /\bformats?\b/i, "Which file format do you need?", ["MP4", "MOV"], "formats"),
+  ],
+  content_writing: [
+    item("length", "Word count", "dealbreaker", NEVER, "How many words should each piece be?", "number"),
+    item("topics", "Topics", "dealbreaker", /\b(?:topics?|about|subject)\b/i, "Which topics should be covered?"),
+    deadline, revisions, audience,
+    item("tone", "Tone", "important", /\btone\b/i, "How should the writing sound?", ["Friendly", "Formal", "Persuasive"]),
+    item("keywords", "Search keywords", "later", /\b(?:seo|keywords?)\b/i, "Are there search keywords to include?", "yes_no"),
+  ],
+  photography: [
+    item("shots", "Number of photos", "dealbreaker", /\b\d+ (?:edited )?(?:photos?|images?|shots)\b/i, "How many edited photos do you need?", "number"),
+    item("location", "Location", "dealbreaker", /\b(?:location|venue|studio)\b/i, "Where will the photos be taken?"),
+    deadline,
+    item("editing", "Photo editing", "important", /\bedit/i, "Should the photos be edited?", "yes_no"),
+    item("usage", "How the photos are used", "later", /\b(?:print|website|instagram)\b/i, "Where will you use the photos?"),
+  ],
+  social_media: [
+    item("frequency", "Posting frequency", "dealbreaker", /\b(?:daily|weekly|per week|per month)\b/i, "How many posts per week?", "number"),
+    item("networks", "Platforms", "dealbreaker", /\b(?:instagram|facebook|linkedin|youtube|twitter)\b/i, "Which platforms should be used?"),
+    item("material", "Photos and videos", "important", /\b(?:photos?|videos?|content)\b/i, "Who provides the photos and videos?", WHO, "content_ownership"),
+    item("approval", "Post approval", "important", /\bapprov/i, "Must you approve each post before it goes out?", "yes_no"),
     deadline,
   ],
-  content_writing: [["length", "Word count", "dealbreaker", /\bwords?\b/i, "How many words?"], revisions, deadline],
-  photography: [["shots", "Number of photos", "dealbreaker", /\b\d+ (photos|shots)\b/i, "How many edited photos?"], deadline],
-  social_media: [["frequency", "Posting frequency", "dealbreaker", /\b(daily|weekly|per week|per month)\b/i, "How many posts per week?"], deadline],
-  other: [deadline],
+  other: [
+    item("deliverable", "What you will receive", "dealbreaker", NEVER, "What exactly should be delivered?"),
+    deadline, revisions, acceptance,
+  ],
 };
 
-export function missing(type: ProjectType, text: string): Requirement[] {
-  return RUBRICS[type].filter(([, , , covered]) => !covered.test(text)).map(([key, title, priority, , question]) => ({
-    id: type + "." + key, title, category: key, status: "missing", description: title,
-    quote: null, messageId: null, start: null, end: null, clarificationQuestion: question,
-    priority, relatedIds: [], detectedBy: "rules", needsReview: false,
-  }));
+const blank = { relatedIds: [], detectedBy: "rules" as const, needsReview: false };
+
+/** Adds the decisions this type of project needs. Something mentioned but not decided becomes Unclear, with its quote. */
+export function missing(type: ProjectType, messages: Message[], found: Requirement[]): Requirement[] {
+  return RUBRICS[type].flatMap((i): Requirement[] => {
+    if (found.some((r) => r.category === i.category || (r.quote && i.mention.test(r.quote)))) return [];
+    const common = { ...blank, title: i.title, category: i.category, clarificationQuestion: i.question, priority: i.priority };
+    for (const m of messages) for (const c of split(m.text)) if (i.mention.test(c.text))
+      return [{ ...common, id: m.id + ":" + i.category + ":mentioned", status: "unclear", description: c.text, quote: c.text, messageId: m.id, start: c.start, end: c.end }];
+    return [{ ...common, id: type + "." + i.key, status: "missing", description: i.title, quote: null, messageId: null, start: null, end: null }];
+  });
 }
+
+const BY_QUESTION = new Map(Object.values(RUBRICS).flat().map((i) => [i.question, i]));
+/** How a question should be answered. */
+export const answerType = (question: string) => {
+  const i = BY_QUESTION.get(question);
+  return i && { type: i.type, options: i.options };
+};

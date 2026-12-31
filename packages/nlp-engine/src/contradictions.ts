@@ -1,38 +1,43 @@
-import * as chrono from "chrono-node";
 import type { Contradiction, Evidence, Message, Requirement } from "@briefready/types";
+import { datesIn, listedPages } from "./rules";
 
-const NUMBERS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const stem = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/s\b/g, "").trim();
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const amount = (s: string) => {
+  const digits = /\d[\d,]*/.exec(s)?.[0].replaceAll(",", "");
+  if (!digits) return WORDS.findIndex((w) => new RegExp("\\b" + w + "\\b", "i").test(s));
+  return Number(digits) * (/\d\s?k\b/i.test(s) ? 1000 : /lakh|lac/i.test(s) ? 100000 : 1);
+};
 
+/** Conflicts inside the client's own words. Both quotes are returned and no side is chosen. */
 export function contradictions(messages: Message[], reqs: Requirement[]): Contradiction[] {
   const out: Contradiction[] = [];
-  const add = (evidenceA: Evidence, evidenceB: Evidence, explanation: string) =>
-    out.push({ id: "c" + (out.length + 1), evidenceA, evidenceB, explanation, state: "open" });
+  const add = (evidenceA: Evidence, evidenceB: Evidence, explanation: string) => {
+    const at = (e: Evidence) => e.messageId + "@" + e.start;
+    const id = "c:" + at(evidenceA) + ":" + at(evidenceB);
+    if (!out.some((c) => c.id === id)) out.push({ id, evidenceA, evidenceB, explanation, state: "open" });
+  };
   const proof = (r: Requirement): Evidence => ({ messageId: r.messageId!, start: r.start!, end: r.end!, quote: r.quote! });
 
-  for (const { id, text } of messages) {
-    const count = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]pages?\b/i.exec(text);
-    if (!count) continue;
-    const list = /(?:\bwith\b|:)\s*([^.!?\n]+)/i.exec(text.slice(count.index));
-    if (!list) continue;
-    const wanted = Number(count[1]) || NUMBERS.indexOf(count[1].toLowerCase()) + 1;
-    const listed = list[1].split(/,|&|\band\b/i).filter((s) => s.trim()).length;
-    const start = count.index + list.index + list[0].indexOf(list[1]);
-    if (listed > 1 && listed !== wanted)
-      add({ messageId: id, start: count.index, end: count.index + count[0].length, quote: count[0] },
-        { messageId: id, start, end: start + list[1].length, quote: list[1] },
-        "Stated " + wanted + " pages but listed " + listed + ".");
-  }
+  for (const { id, text } of messages) for (const { count, wanted, names, list } of listedPages(text))
+    if (count && wanted !== names.length)
+      add({ messageId: id, ...count }, { messageId: id, ...list }, "The request says " + wanted + " page" + (wanted === 1 ? "" : "s") + " but lists " + names.length + ".");
 
   const exclusions = reqs.filter((r) => r.category === "exclusion");
-  for (const r of reqs.filter((x) => x.category === "feature" && x.quote))
+  for (const r of reqs.filter((x) => ["feature", "page", "deliverable"].includes(x.category) && x.quote))
     for (const e of exclusions)
-      if (e.quote!.toLowerCase().includes(r.quote!.toLowerCase())) add(proof(e), proof(r), "Excluded in one place, requested in another.");
+      if ((" " + stem(e.quote!) + " ").includes(" " + stem(r.quote!) + " ")) add(proof(e), proof(r), "This is left out in one place and asked for in another.");
 
-  const day = (r: Requirement) =>
-    chrono.parseDate(r.quote!, new Date(messages.find((m) => m.id === r.messageId)!.createdAt))?.toDateString();
-  const dates = reqs.filter((r) => r.category === "deadline" && r.status === "confirmed");
-  for (const later of dates.slice(1))
-    if (day(later) !== day(dates[0])) add(proof(dates[0]), proof(later), "Two different deadlines.");
-
+  // Conflicts between different messages are handled by the reply loop, which keeps the earlier answer.
+  for (const m of messages) {
+    const same = (category: string) => reqs.filter((r) => r.category === category && r.status === "confirmed" && r.messageId === m.id);
+    const day = (r: Requirement) => datesIn(r.quote!, m)[0]?.start.date().toDateString();
+    const compare = (list: Requirement[], value: (r: Requirement) => unknown, explanation: string) => {
+      for (const later of list.slice(1)) if (value(later) !== value(list[0])) add(proof(list[0]), proof(later), explanation);
+    };
+    compare(same("deadline"), day, "Two different dates are given.");
+    compare(same("page_count"), (r) => amount(r.quote!), "Two different page counts are given.");
+    compare(same("budget"), (r) => amount(r.quote!), "Two different budgets are given.");
+  }
   return out;
 }
