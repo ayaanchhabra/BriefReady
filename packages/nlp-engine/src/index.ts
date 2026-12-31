@@ -4,3 +4,4 @@ export * from "./verify";
 export * from "./analyze";
 export { extract } from "./rules";
 export { answerType } from "./rubrics";
+export * from "./merge";

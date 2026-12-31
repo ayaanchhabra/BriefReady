@@ -211,6 +211,19 @@ importers:
         specifier: ^2.2.0
         version: 2.3.2(vite@6.4.6(@types/node@26.6.12)(jiti@2.7.0)(lightningcss@1.33.0))
 
+  apps/server:
+    dependencies:
+      '@briefready/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+    devDependencies:
+      '@briefready/nlp-engine':
+        specifier: workspace:*
+        version: link:../../packages/nlp-engine
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+
   apps/web:
     dependencies:
       '@briefready/nlp-engine':

@@ -6,6 +6,7 @@ import { Badge, Button, Card, EmptyState, Select, Tabs, useToast } from "@/compo
 import { ReadinessIndicator } from "@/features/readiness/Readiness";
 import { RiskRadarDrawer } from "@/features/risk-radar/RiskRadar";
 import { messageLabel, openQuestions, useBrief, type Project } from "@/store";
+import { DeepCheck } from "./DeepCheck";
 import { HighlightedSource } from "./HighlightedSource";
 import { QuestionCard } from "./QuestionCard";
 import { RequirementCard } from "./RequirementCard";
@@ -112,6 +113,8 @@ function Workspace({ p }: { p: Project }) {
               {Object.entries(PROJECT_TYPE_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </Select>
           </label>
+
+          <DeepCheck p={p} />
 
           {conflicts.length > 0 ? (
             <Card className="border-unclear/50">
