@@ -1,4 +1,4 @@
-import type { Message, Requirement } from "@briefready/shared";
+import type { Message, Requirement } from "@briefready/types";
 
 export function verifyEvidence(requirements: Requirement[], messages: Message[]): Requirement[] {
   return requirements.map((r) => {

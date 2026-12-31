@@ -5,17 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "typecheck": "tsc -b",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@briefready/nlp-engine": "workspace:*",
     "@briefready/shared": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@xyflow/react": "^13.1.0",
     "docx": "^9.22.0",
     "jspdf": "^4.2.1",
-    "lucide-react": "^1.97.0",
+    "lucide-react": "^0.577.0",
     "qrcode.react": "4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

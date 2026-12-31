@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts", "./bakery": "./src/fixtures/bakery.json" },
-  "scripts": { "typecheck": "tsc" }
+  "exports": {
+    ".": "./src/index.ts",
+    "./bakery": "./src/fixtures/bakery.json"
+  },
+  "scripts": {
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@briefready/nlp-engine": "workspace:*",
+    "@briefready/types": "workspace:*"
+  }
 }
