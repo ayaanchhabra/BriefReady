@@ -1,4 +1,5 @@
 import type { AnalysisResult, Message, ProjectType, Question, Requirement } from "@briefready/types";
+import { CLASSIFIER, type Classifier } from "./classifier";
 import { contradictions } from "./contradictions";
 import { findVague, VAGUE } from "./lexicon";
 import { answerType, detectType, missing } from "./rubrics";
@@ -23,9 +24,9 @@ export function questionsFor(requirements: Requirement[]): Question[] {
     });
 }
 
-export function analyze(messages: Message[], options: { projectType?: ProjectType } = {}): AnalysisResult {
+export function analyze(messages: Message[], options: { projectType?: ProjectType; classifier?: Classifier | null } = {}): AnalysisResult {
   const text = messages.map((m) => m.text).join("\n");
-  const found = verifyEvidence(messages.flatMap(extract), messages);
+  const found = verifyEvidence(messages.flatMap((m) => extract(m, options.classifier === undefined ? CLASSIFIER : options.classifier)), messages);
   const projectType = options.projectType ?? detectType(text, found);
   const requirements = text.trim() ? [...found, ...verifyEvidence(missing(projectType, messages, found), messages)] : [];
 

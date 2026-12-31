@@ -1,0 +1,87 @@
+# SYNTHETIC. Every message here was made up for training, with help from an AI assistant. None comes from a real client.
+# One message per line. A [label] marks the words after it. "?" means the words are unclear, conditional or vague.
+# Labels: deliverable feature page content design deadline budget responsibility constraint exclusion none
+[none]Hi there! [deliverable]I need a website for my yoga studio. [feature]People should be able to see the class timetable. [responsibility]I'll share the timings. [deadline]Launch before 15 March.
+[none]Hello, got your number from a friend. [deliverable]We want an app for our tuition classes, [feature]parents should get attendance updates. [design?]Keep it colourful. [budget]Budget is 40000 rupees.
+[deliverable]Need a logo for my bakery [design?]something cute [constraint]in PNG and PDF [deadline?]jaldi chahiye [none]thanks
+[deliverable]Mujhe ek website chahiye apni dukaan ke liye. [feature]Customer order kar sake. [exclusion]Online payment nahi chahiye. [budget?]Thoda sasta rakhna.
+[none]Good morning. [deliverable]Please make a brochure for our dental clinic. [content]It should mention our three doctors. [design]Use blue and white. [deadline]We need it by Friday.
+[deliverable]We need a landing page for our new course. [page]Just one page. [feature]Visitors should leave their email to get the syllabus. [responsibility]We will write the text.
+[none]Hey! [deliverable]Edit my wedding video please. [constraint]Around 5 minutes long. [design?]Make it emotional. [responsibility]I will share the drive link.
+[deliverable]Looking for someone to write product descriptions for 40 sarees. [constraint]Each about 60 words. [design]Keep the language simple and warm. [budget]We can pay Rs 100 per product.
+[deliverable]App banana hai delivery boys ke liye. [feature]Unko live location dikhni chahiye. [constraint]Sirf Android. [constraint?]Baad mein iPhone bhi dekhenge.
+[none]Hope you are doing well. [none]I run a small gym in Pune. [deliverable]I want a website [feature]where members can check their fee status. [exclusion]We don't need a blog.
+[deliverable]Design a poster for our science fair. [content]Put the date, venue and chief guest name on it. [constraint]A3 size for printing. [deadline]Print goes on 10 January.
+[deliverable]Create Instagram posts for my cafe. [constraint]Three posts every week. [content]Use our own dish photos. [design?]It should look premium.
+[deliverable]I need an online store for handmade candles. [feature]Buyers should be able to filter by fragrance. [feature]Show related products under each item. [exclusion]Not selling outside India.
+[none]Hi bhai. [deliverable]Ek app chahiye society ke liye. [feature]Log complaint daal sake. [feature]Guard ko visitor entry karni hai. [none]Baaki baad mein baat karte hain.
+[deliverable]We want our old website redesigned. [design]Same colours as our logo. [page]Keep the existing seven pages. [responsibility]Hosting is handled by our IT person.
+[none]Thanks for the quick reply. [deadline]The exhibition is on 2 February so everything must be ready before that. [budget]Our limit is 25k.
+[deliverable]Need a short promo video for a perfume. [constraint]Square format. [content]Our tagline must appear at the end. [exclusion]No voice over.
+[deliverable]Website for a school. [page]Admissions page is a must. [feature]Parents should download the fee structure. [design?]Clean look. [deadline?]As soon as you can.
+[none]My name is on the invoice already. [feature]The site should send a WhatsApp message when someone books. [constraint?]If possible also in Hindi. [budget?]Don't make it too expensive.
+[deliverable]I want a portfolio website for my photography. [content]Around 60 pictures in three albums. [design]Dark background with thin fonts. [responsibility]I will pick the pictures.
+[deliverable]Mere blog ke liye 6 articles likhne hain. [content]Topic health aur fitness. [design]Tone friendly rakhna. [deadline]Har hafte do article chahiye.
+[none]Sorry for the late message. [feature]Also the admin should be able to change prices. [exclusion]Customers should not see the stock count. [none]Let me know.
+[deliverable]Please build a booking site for my homestay. [feature]Guests must see which dates are free. [feature]I want to block dates when we are away. [exclusion]Skip the reviews part.
+[deliverable]Need business cards for five people. [responsibility]I'll send names and numbers in an excel. [design]Matte finish with gold text. [deadline]Within ten days please.
+[none]Hello sir. [deliverable]Humein ek restaurant app chahiye. [feature]Table reserve ho jaye app se. [exclusion]Home delivery abhi nahi. [design?]Accha sa design ho.
+[deliverable]Make a reel from these clips. [constraint]Under 30 seconds. [content]Add trending music. [design?]Fast and catchy. [exclusion]Don't use my face in the thumbnail.
+[deliverable]We need a website for our NGO. [feature]Donors should get a receipt by email. [content]Show the photos of our last three camps. [responsibility]Our volunteer will update it every month.
+[none]Just checking in. [none]Did you see my last mail? [deadline]We must go live on 1 April. [constraint]It has to work in Internet cafes with slow connection.
+[deliverable]Looking for a menu card design. [content]There are 48 items in four sections. [design]Rustic style like the wooden boards in our cafe. [constraint]Two sides, A4.
+[deliverable]I need a mobile app for my clinic. [feature]Patients should see their old reports. [feature]Doctors write prescriptions inside the app. [constraint]All data must stay in India.
+[none]Hey, quick one. [deliverable]Banner for our shop front. [constraint]12 feet by 4 feet. [content]Shop name in Hindi and English. [budget]Not more than 3000.
+[deliverable]Website banani hai coaching centre ki. [page]Courses aur results ka page. [content]Toppers ke photo lagane hain. [responsibility]Photo main bhej dunga. [deadline]Is mahine ke end tak.
+[deliverable]Want a simple page for my event. [feature]Guests should confirm if they are coming. [feature]Show a countdown to the day. [exclusion]No need for login.
+[none]We spoke last week about the project. [feature]Staff should mark their leaves in the app. [feature]The manager approves or rejects it. [budget?]We are flexible on price.
+[deliverable]Write a script for a two minute explainer video. [content]Explain how our water filter works. [design]Funny but not childish. [deadline]Need the first draft by Monday.
+[deliverable]Please shoot photos of our new furniture. [constraint]Around 25 pieces. [design]White background. [responsibility]We will arrange the space. [deadline]Shoot on 8 January.
+[none]Hi, I am a tailor. [deliverable]I want a website where people see my designs. [feature]They should be able to send me their measurements. [exclusion]No prices on the website.
+[deliverable]We want a dashboard for sales. [feature]It should show this month against last month. [feature]Export to excel is needed. [constraint]Only five people will use it.
+[deliverable]App for my music classes. [feature]Students upload their practice recording. [feature]I give marks and comments. [budget]I have set aside 60000 for this. [constraint?]Maybe video calls in future.
+[none]Ok. [none]That sounds good to me. [responsibility]You take care of the domain. [responsibility]We pay for the hosting ourselves. [deadline?]Try to finish early.
+[deliverable]Logo redesign for a cricket club. [design]Green and yellow only. [design]Keep the lion from the old one. [constraint]Must look good on a cap.
+[deliverable]Need subtitles for ten lecture videos. [constraint]English and Marathi. [responsibility]You will get the files on a pen drive. [exclusion]No fancy animation.
+[deliverable]Ek simple page banana hai shaadi ke liye. [content]Hamari kahani aur photos. [feature]Map se venue mil jaye. [design]Pink aur gold colour.
+[none]Good evening ma'am. [deliverable]Our temple needs a website. [content]Daily pooja timings and festival dates. [feature]Devotees should book a seva. [responsibility]Pandit ji will give the details.
+[deliverable]I need a resume website. [page]Single page is enough. [content]My work history and certificates. [design?]Professional look. [exclusion]Avoid stock photos.
+[deliverable]Packaging design for organic honey. [constraint]250 gram and 500 gram jars. [content]Include the FSSAI number. [design]Earthy colours. [deadline]Printer wants files on 20 January.
+[none]Hi, long time. [feature]Can the site remember what a customer ordered last time? [feature]One tap reorder would help. [exclusion]No discount codes. [none]Call me when free.
+[deliverable]We are making a podcast and need editing. [constraint]Four episodes a month. [content]Remove the long pauses. [budget]2000 per episode. [none]Regards, Meera.
+[deliverable]Travel website chahiye. [feature]Package dekh ke enquiry bhej sake. [content]15 tour packages hain. [exclusion]Flight booking nahi karna. [design?]Badhiya dikhna chahiye.
+[deliverable]Build a quiz app for my students. [feature]Timer for each question. [feature]Leaderboard after every test. [constraint]Should work without internet. [exclusion]Ads are not allowed.
+[none]Attached is the sample I liked. [design]I like how airy that layout feels. [design]But use our brand green. [exclusion]Remove the slider on top.
+[deliverable]Write our about page and home page text. [content]Mention that we started in 1998. [design]Not too salesy. [constraint]Maximum 300 words each. [deadline]By next Wednesday.
+[deliverable]I need a parking app. [feature]Drivers find an empty spot nearby. [feature]They pay after leaving. [constraint?]Perhaps start with one city. [budget?]Cost should be reasonable.
+[none]Bhaiya ek kaam tha. [deliverable]Dukaan ka visiting card banwana hai. [content]Naam, number aur pata. [budget]500 rupaye se zyada nahi. [deadline]Kal shaam tak.
+[deliverable]Our hostel needs a website. [feature]Students should apply for a room. [feature]The warden gets an email for each application. [responsibility]We already own the domain.
+[deliverable]Make an animated logo intro. [constraint]5 seconds. [content]With a soft bell sound. [exclusion]Without any text. [none]Will wait for your quote.
+[deliverable]E-commerce site for spare parts. [feature]Search by vehicle number. [content]About 900 products. [responsibility]My team will enter the products. [constraint]Must connect to Tally.
+[none]I am not very technical. [none]Please guide me. [feature]I only want people to call me from the site directly. [budget]I can spend 8000 at most.
+[deliverable]Newsletter template chahiye. [design]Header mein hamara logo. [constraint]Mailchimp mein chalna chahiye. [deadline]Pehla newsletter 5 tareekh ko jayega.
+[deliverable]Looking for social media handling for a boutique. [constraint]Facebook and Instagram both. [responsibility]We will approve every post before it goes. [budget]15k a month.
+[deliverable]Real estate website. [feature]Buyers compare two flats side by side. [feature]Agents add their own listings. [exclusion]Leave out the loan calculator. [design?]Trendy.
+[none]No hurry on this one. [none]We are just exploring. [deliverable]It would be an app for pet owners. [feature]Remind them about vaccine dates. [constraint?]Could add a vet chat someday.
+[deliverable]Infographic for our annual report. [content]Data for the last five years. [design]Bar charts rather than pies. [constraint]Must fit one slide. [deadline]Board meeting is on 18 February.
+[deliverable]Mandir ke fund ke liye app. [feature]Log apna chanda dekh sake. [feature]Receipt apne aap ban jaye. [exclusion]Kisi ka number public na ho. [responsibility]List hum denge.
+[none]Here is some background about us. [none]We are three sisters who sell pickles. [deliverable]We want a small online shop. [content]12 products to begin with. [exclusion]No cash on delivery.
+[deliverable]Church choir needs a website. [feature]Members log their attendance. [content]Upload our recordings every Sunday. [design]Calm colours. [responsibility]Father Thomas will check the text.
+[deliverable]Train ticket type design for a kids party invite. [content]Name Aarav, age 6. [design]Red and yellow. [deadline]Party is on the 12th. [budget]Around 700 rupees is fine.
+[none]Great work on the last one! [deliverable]Now we need a catalogue. [constraint]32 pages. [content]Product codes must be under each photo. [exclusion]Do not show the wholesale price.
+[deliverable]App for farmers. [feature]Mandi rates for the day. [constraint]It has to be in Punjabi. [constraint]Old phones should handle it. [design?]Easy to understand.
+[deliverable]I want a law firm website. [page]Separate page for each lawyer. [feature]Clients request a callback. [exclusion]No chat widget. [design]Serif fonts. [design?]Elegant.
+[none]Pls see below. [deadline]Phase one in January. [deadline]Phase two after Holi. [budget]Half the money now, half after delivery. [none]Hope that's ok.
+[deliverable]Car wash booking website. [feature]Choose the car type and see the price. [feature]Customer gets a reminder one hour before. [constraint]Only within Indore.
+[deliverable]Film a product demo. [constraint]90 seconds. [responsibility]We provide the actor. [responsibility]You bring the lights. [exclusion]Background music is not required.
+[none]Mera naam Suresh hai. [deliverable]Kirana store ki app. [feature]Udhaar ka hisaab rakhna hai. [feature]Customer ko message jaye. [budget?]Zyada paise nahi hain. [deadline?]Thoda urgent hai.
+[deliverable]Translate our website to Tamil. [constraint]Nine pages in total. [exclusion]Leave the product names in English. [deadline]Complete it by 25 January.
+[deliverable]Menu app for a food truck. [feature]Show today's location on a map. [feature]Let people vote for the next dish. [design]Bright orange theme. [none]Excited to start!
+[none]The previous developer left in the middle. [feature]The search does not work and must be fixed. [page]The pricing page is missing. [responsibility]I can give you the server password on call.
+[deliverable]Create a pitch deck for investors. [constraint]Twelve slides. [content]Use the numbers from our sheet. [design?]Modern. [deadline]Meeting is on 9 January at 4 pm.
+[deliverable]We need T-shirt designs. [constraint]Two colours only because of screen printing. [content]Batch of 2027 on the back. [exclusion]No college logo. [responsibility]Printing is on us.
+[deliverable]Online exam portal. [feature]Webcam should watch the student. [feature]Results come out automatically. [constraint]At least 500 students at one time. [design?]Nothing complicated.
+[none]As discussed on the phone. [feature]Add an option to gift wrap. [feature]Birthday message on the card. [exclusion]Remove the newsletter popup. [deadline]Before Valentine's Day.
+[deliverable]Library ki website. [feature]Kitab available hai ya nahi dikhe. [feature]Members book hold kar sake. [responsibility]Data entry aap log karoge. [exclusion]Late fee online nahi leni.
+[deliverable]Create a voter awareness video. [constraint]Hindi mein. [design]Cartoon style. [content]Election date dikhani hai. [deadline?]Turant chahiye.
+[none]How much do you charge? [none]What do you need from me? [deliverable]It is for a car rental website. [feature]Upload licence while booking. [constraint?]We may open a second branch.

@@ -17,8 +17,8 @@ test("an invented quote is dropped", () => {
 });
 
 test("something only the AI found waits for a person", () => {
-  const text = "Need a website with a menu page. Customers should track deliveries.";
-  expect(run(text, deep(ai(text, "track deliveries"))).find((r) => r.quote === "track deliveries")).toMatchObject({ status: "unclear", needsReview: true, detectedBy: "llm" });
+  const text = "Need a website with a menu page. Also delivery tracking.";
+  expect(run(text, deep(ai(text, "delivery tracking"))).find((r) => r.quote === "delivery tracking")).toMatchObject({ status: "unclear", needsReview: true, detectedBy: "llm" });
 });
 
 test("a disagreement makes the point unclear", () => {

@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-31",
+  "testMessages": 28,
+  "testParts": 143,
+  "data": "synthetic",
+  "classifierOn": false,
+  "llm": "Not measured. Add GEMINI_API_KEY to .env and run this again.",
+  "rows": [
+    {
+      "engine": "Our rules",
+      "confirmedPrecision": 100,
+      "confirmedRecall": 59.3,
+      "unclearPrecision": 40,
+      "unclearRecall": 85.7,
+      "missingFound": 87.5,
+      "invented": 2,
+      "averageMs": 0.7
+    },
+    {
+      "engine": "Our rules + classifier",
+      "confirmedPrecision": 100,
+      "confirmedRecall": 62.8,
+      "unclearPrecision": 37.5,
+      "unclearRecall": 85.7,
+      "missingFound": 87.5,
+      "invented": 2,
+      "averageMs": 0.7
+    }
+  ]
+}

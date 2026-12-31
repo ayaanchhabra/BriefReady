@@ -165,6 +165,8 @@ export function LandingPage() {
         </Card>
       </div>
 
+      <p className="mt-6 text-sm text-muted"><Link to="/accuracy" className="underline hover:text-ink">How accurate is it?</Link> See the measured results.</p>
+
       <Modal open={replaceOpen} title="Start a new project?" onClose={() => setReplaceOpen(false)}>
         <div className="space-y-3 text-sm">
           <p>One project is saved in this browser at a time. Starting this one deletes the saved brief, replies and history. Export the old brief first if you need it.</p>

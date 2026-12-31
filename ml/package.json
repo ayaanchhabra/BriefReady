@@ -1,0 +1,17 @@
+{
+  "name": "ml",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc",
+    "train": "tsx src/train.ts",
+    "evaluate": "tsx src/evaluate.ts"
+  },
+  "devDependencies": {
+    "@briefready/nlp-engine": "workspace:*",
+    "@briefready/types": "workspace:*",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.20.0"
+  }
+}

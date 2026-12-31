@@ -33,7 +33,7 @@ export const VAGUE: Vague[] = [
   v("asap|as soon as possible|quickly|quick|urgent(?:ly)?|jaldi se|jaldi|turant", "deadline", {
     reason: "It is not a date.", question: "What exact delivery date do you need?", type: "date",
     interpretations: ["Within a few days", "Within a few weeks"], consequences: ["Each side may plan for a different date"], decisions: ["Delivery date", "What must be ready first"] }),
-  v("affordable|cheap|low budget|budget[- ]friendly|sasta|sasti|reasonable price", "budget", {
+  v("affordable|cheap|low budget|budget[- ]friendly|sasta|sasti|reasonable(?: price)?|too expensive|zyada paise nahin?", "budget", {
     reason: "No amount is given.", question: "What is the most you want to spend?", type: "number",
     interpretations: ["The lowest price", "Good value for the work"], consequences: ["The quote may be rejected"], decisions: ["Budget", "What to leave out"] }),
   v("secure|safe", "constraint", {

@@ -1,9 +1,9 @@
 import type { Clause } from "./split";
 
-const NEGATION = /\b(no|not|without|don['\u2019]?t|do not|nahi|nahin)\b(?! (?:more|less|later|longer|over) than)/i;
+const NEGATION = /\b(no|not|without|don['\u2019]?t|do not|nahi|nahin)\b(?! (?:more|less|later|longer|over) than)|^(?:please )?(?:avoid|skip|leave out|remove)\b/i;
 const TRAILING_NO = /\bnahin?\b/i;
 const CONDITION = /\b(if|agar)\b/i;
-const HEDGE = /\b(maybe|might|perhaps|later(?! than)|not sure|possibly|shayad|don['\u2019]?t know)\b/i;
+const HEDGE = /\b(maybe|might|perhaps|later(?! than)|not sure|possibly|shayad|someday|some day|in (?:the )?future|if possible|baad mein|don['\u2019]?t know)\b/i;
 /** A part with one of these words is its own statement, so a "no" in another part does not reach it. */
 const OWN_STATEMENT = /\b(need|needs|want|wants|require|requires|should|must|add|include|build|make|create|design|only|just|sirf|bas|with|by|within|budget|please|i|we|you|it|is|are|will|can|has|have|chah?iye|hai|hain|karna|banao|banana|bana)\b/i;
 const FILLER = /\b(maybe|might|perhaps|later|not sure|possibly|shayad|don['\u2019]?t know|no|not|nahi|nahin|on|in|the|future|please|bhi|abhi|now|yet|right|hoga|filhaal)\b/gi;

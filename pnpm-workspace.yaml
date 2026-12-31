@@ -1,6 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+  - "ml"
 allowBuilds:
   core-js: false
   esbuild: true
