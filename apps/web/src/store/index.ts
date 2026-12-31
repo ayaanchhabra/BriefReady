@@ -20,6 +20,8 @@ const now = () => new Date().toISOString()
 const entry = (action: string, note?: string): HistoryEntry => ({ at: now(), action, ...(note ? { note } : {}) })
 const isUnsure = (s?: string) => !s?.trim() || normal(s) === 'unsure'
 
+const LOOK_DONE = 'See the approved look'
+
 type Note = Omit<HistoryEvent, 'id' | 'at'>
 const log = (p: Project, ...notes: Note[]): Project => ({ ...p, history: [...p.history, ...notes.map(n => ({ ...n, id: uid('h'), at: now() }))] })
 const withVersion = (p: Project, label: string): Project => ({ ...p, versions: [...p.versions, { number: (p.versions.at(-1)?.number ?? 0) + 1, label, createdAt: now(), snapshot: snapshotOf(p) }] })
@@ -43,7 +45,7 @@ const matchOf = (d: Pick<Decision, 'freelancerAnswer' | 'clientAnswer'>): Decisi
       : normal(d.freelancerAnswer) === normal(d.clientAnswer) ? 'matching' : 'conflicting'
 
 export interface Actions {
-  startProject(text: string, options?: { projectType?: ProjectType }): void
+  startProject(text: string, options?: { projectType?: ProjectType; sample?: boolean }): void
   /** Use after a Deep Check: pass the result of merge(). */
   loadAnalysis(result: AnalysisResult): void
   setProjectType(type: ProjectType): void
@@ -51,6 +53,8 @@ export interface Actions {
   clearAllData(): void
 
   correctRequirement(id: string, patch: Partial<Pick<Requirement, 'title' | 'status' | 'category' | 'description' | 'priority' | 'needsReview'>>): void
+  /** Drops the user's own correction, so the engine's reading shows again. */
+  undoCorrection(id: string): void
   removeRequirement(id: string): void
   resolveContradiction(id: string, choose: 'earlier' | 'later'): void
 
@@ -67,6 +71,9 @@ export interface Actions {
   recordAnswer(requirementId: string, who: Party, answer: string): void
   setFinalWording(requirementId: string, wording: string): void
   approveDecision(requirementId: string, who: Party): void
+
+  /** Parts of the look that were approved one by one. Replaces the earlier list. */
+  setLook(parts: { aspect: string; value: string }[]): void
 
   editBriefText(key: string, text: string): void
   resetBriefText(key: string): void
@@ -108,9 +115,9 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
     startProject(text, options) {
       if (!text.trim()) throw new Error('Paste a client request first.')
       const m: Message = { id: uid('msg'), kind: 'original', order: 0, text, createdAt: now() }
-      const result = analyze([m], options)
+      const result = analyze([m], { projectType: options?.projectType })
       const blank: Project = {
-        id: uid('project'), createdAt: now(), mode: result.mode, projectType: options?.projectType ?? result.projectType, messages: [m], archivedMessageIds: [], sourceEdits: [],
+        id: uid('project'), createdAt: now(), mode: options?.sample ? 'sample' : result.mode, projectType: options?.projectType ?? result.projectType, messages: [m], archivedMessageIds: [], sourceEdits: [],
         requirements: [], questions: [], ambiguities: [], contradictions: [], decisions: [], checklist: [], overrides: {}, corrections: {}, aliases: {}, alternatives: {}, removedIds: [], staleIds: [],
         edits: {}, manualItems: [], dependencies: {}, scopeChanges: [], versions: [], history: [], agreed: null,
       }
@@ -122,9 +129,15 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
     deleteProject: () => set({ project: null }),
     clearAllData: () => { set({ project: null, storageError: null }); useBrief.persist.clearStorage() },
 
-    correctRequirement: (id, patch) => edit(p => {
+    correctRequirement: (id, change) => edit(p => {
+      // A missing decision never keeps a quote.
+      const patch: Partial<Requirement> = change.status === 'missing' ? { ...change, quote: null, messageId: null, start: null, end: null } : change
       const next = patchReq({ ...p, corrections: { ...p.corrections, [id]: { ...p.corrections[id], needsReview: false, ...patch, detectedBy: 'user' } }, staleIds: p.staleIds.filter(x => x !== id) }, id, { needsReview: false, ...patch, detectedBy: 'user' })
       return log(settle(next), { type: 'corrected', text: `You corrected “${next.requirements.find(r => r.id === id)?.title}”`, requirementId: id })
+    }),
+    undoCorrection: id => edit(p => {
+      const { [id]: _drop, ...corrections } = p.corrections
+      return log(reanalyse({ ...p, corrections }).project, { type: 'corrected', text: `You undid your change to “${p.requirements.find(r => r.id === id)?.title}”`, requirementId: id })
     }),
     removeRequirement: id => edit(p => log(settle({ ...p, removedIds: [...p.removedIds, id], staleIds: p.staleIds.filter(x => x !== id) }), { type: 'corrected', text: `You removed “${p.requirements.find(r => r.id === id)?.title}”`, requirementId: id })),
     resolveContradiction: (id, choose) => edit(p => {
@@ -135,7 +148,14 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
         const { id: _drop, ...patch } = { ...later, needsReview: false }
         const { [target.id]: _old, ...corrections } = next.corrections
         next = patchReq({ ...next, corrections, overrides: { ...next.overrides, [target.id]: { patch, afterOrder: lastOrder(p), basis: 'client_reply' } } }, target.id, patch)
-      } else if (target) next = { ...next, overrides: { ...next.overrides, [target.id]: { patch: next.overrides[target.id]?.patch ?? {}, afterOrder: lastOrder(p), basis: next.overrides[target.id]?.basis ?? 'client_reply' } } }
+      } else if (!target) {
+        // Two statements in the client's own words. The one not chosen no longer counts as confirmed.
+        const c = p.contradictions.find(x => x.id === id)
+        const lost = c && (choose === 'later' ? c.evidenceA : c.evidenceB)
+        const hit = lost ? p.requirements.filter(r => r.messageId === lost.messageId && r.start! < lost.end && r.end! > lost.start) : []
+        if (hit.length === 1) next = { ...next, removedIds: [...next.removedIds, hit[0].id] }
+        else for (const r of hit) next = patchReq({ ...next, corrections: { ...next.corrections, [r.id]: { ...next.corrections[r.id], status: 'unclear', needsReview: true } } }, r.id, { status: 'unclear', needsReview: true })
+      } else next = { ...next, overrides: { ...next.overrides, [target.id]: { patch: next.overrides[target.id]?.patch ?? {}, afterOrder: lastOrder(p), basis: next.overrides[target.id]?.basis ?? 'client_reply' } } }
       return log(settle(next), { type: 'resolved', text: `You settled a contradiction${target ? ` about “${target.title}”` : ''}. The ${choose} statement was used.`, requirementId: target?.id })
     }),
 
@@ -148,7 +168,7 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       return settled.length ? withVersion(next, `${messageLabel(m.id, added.messages)}: ${settled.length} point${settled.length > 1 ? 's' : ''} settled`) : next
     }),
     importClientAnswers: answers => edit(p => {
-      const given = answers.flatMap(a => { const q = p.questions.find(x => x.id === a.questionId); return q && !isUnsure(a.answer) ? [{ q, answer: a.answer.trim() }] : [] })
+      const given = answers.flatMap(a => { const q = p.questions.find(x => x.id === a.questionId); return q && q.state === 'open' && !isUnsure(a.answer) ? [{ q, answer: a.answer.trim().replace(/^Something else: /, '') }] : [] })
       if (!given.length) return p
       let text = ''
       const spots = given.map(({ q, answer }) => { text += `${text ? '\n\n' : ''}${q.text}\n`; const start = text.length; text += answer; return { q, answer, start, end: text.length } })
@@ -159,7 +179,7 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
         next = { ...next, questions: next.questions.map(x => (x.id === q.id ? { ...x, state: 'answered', answer } : x)) }
         const r = next.requirements.find(x => x.id === q.requirementId)
         if (!r || q.id.startsWith('dep:') || r.status === 'confirmed') continue
-        const patch: Partial<Requirement> = { status: 'confirmed', quote: answer, description: answer, messageId: m.id, start, end, needsReview: false }
+        const patch: Partial<Requirement> = { status: 'confirmed', quote: answer, description: answer, messageId: m.id, start, end, needsReview: false, ...(q.type === 'yes_no' && answer === 'No' && r.quote && r.category === 'constraint' ? { category: 'exclusion' } : {}) }
         next = patchReq({ ...next, overrides: { ...next.overrides, [r.id]: { patch, afterOrder: m.order, basis: 'client_answer' } } }, r.id, patch)
         notes.push({ type: 'resolved', text: `${messageLabel(m.id, added.messages)} settled “${r.title}”: “${answer}”`, requirementId: r.id, messageId: m.id })
       }
@@ -217,10 +237,24 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       if (done.approvedBy.length < 2) return next
       const r = p.requirements.find(x => x.id === requirementId)
       if (!r) return next
-      const patch: Partial<Requirement> = { status: 'confirmed', description: d.finalWording, quote: null, messageId: null, start: null, end: null, needsReview: false }
+      // Something the client already asked for keeps its quote. The agreed wording is added to it.
+      const patch: Partial<Requirement> = { status: 'confirmed', description: d.finalWording, needsReview: false, ...(r.status === 'confirmed' ? {} : { quote: null, messageId: null, start: null, end: null }) }
+      const check: ChecklistItem = { id: `own:agreed:${r.id}`, requirementId: '', group: 'acceptance', text: `${r.title} works as agreed: ${d.finalWording}`, proposed: true, done: false }
       const { [r.id]: _drop, ...corrections } = p.corrections
-      const approved = patchReq({ ...next, corrections, staleIds: p.staleIds.filter(x => x !== r.id), overrides: { ...p.overrides, [r.id]: { patch, afterOrder: lastOrder(p), basis: 'approved' } } }, r.id, patch)
+      const approved = patchReq({ ...next, checklist: [...next.checklist.filter(i => i.id !== check.id), check], corrections, staleIds: p.staleIds.filter(x => x !== r.id), overrides: { ...p.overrides, [r.id]: { patch, afterOrder: lastOrder(p), basis: 'approved' } } }, r.id, patch)
       return withVersion(log(settle(approved), { type: 'approved', text: `Both sides approved “${r.title}”: ${d.finalWording}`, requirementId }), `${r.title} approved`)
+    }),
+
+    setLook: parts => edit(p => {
+      const isLook = (id: string) => id.startsWith('look:')
+      const overrides = Object.fromEntries(Object.entries(p.overrides).filter(([id, o]) => !isLook(id) && o.patch.description !== LOOK_DONE))
+      const afterOrder = lastOrder(p)
+      const look = parts.map((x): Requirement => ({ id: `look:${x.aspect}`, title: x.aspect[0].toUpperCase() + x.aspect.slice(1), category: 'design', status: 'confirmed', description: x.value, quote: null, messageId: null, start: null, end: null, clarificationQuestion: null, priority: 'later', relatedIds: [], detectedBy: 'user', needsReview: false }))
+      for (const r of look) overrides[r.id] = { patch: {}, afterOrder, basis: 'approved' }
+      // Words like "modern" are settled once the main parts of the look are approved.
+      if (['colours', 'typography', 'layout'].every(a => parts.some(x => x.aspect === a)))
+        for (const r of p.requirements) if (r.category === 'design' && !isLook(r.id) && r.status !== 'confirmed') overrides[r.id] = { patch: { status: 'confirmed', description: LOOK_DONE, needsReview: false }, afterOrder, basis: 'approved' }
+      return reanalyse({ ...p, overrides, requirements: [...p.requirements.filter(r => !isLook(r.id)), ...look] }).project
     }),
 
     editBriefText: (key, text) => edit(p => ({ ...p, edits: { ...p.edits, [key]: text } })),

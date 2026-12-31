@@ -88,7 +88,7 @@ export function reconcile(p: Project, result: AnalysisResult): { project: Projec
     return { type: 'resolved', text: `${messageLabel(r.messageId, p.messages)} settled “${before.get(id)?.title ?? r.title}”: “${r.quote}”`, requirementId: id, messageId: r.messageId! }
   }
   const project: Project = {
-    ...p, mode: result.mode, aliases, alternatives, contradictions, requirements,
+    ...p, mode: p.mode === 'sample' && result.mode === 'quick' ? 'sample' : result.mode, aliases, alternatives, contradictions, requirements,
     ambiguities: result.ambiguities.map(a => ({ ...a, requirementId: aliases[a.requirementId] ?? a.requirementId })).filter(a => byId.get(a.requirementId)?.status === 'unclear'),
     questions: syncQuestions(p, result.questions.map(q => ({ ...q, requirementId: aliases[q.requirementId] ?? q.requirementId })), requirements),
   }

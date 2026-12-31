@@ -32,9 +32,9 @@ export function buildBrief(p: Project): Brief {
   const settled = (r: Requirement) => r.status === 'confirmed' && !r.needsReview && !inConflict(r, p)
   const item = (r: Requirement): BriefItem => {
     const edited = p.edits[r.id] !== undefined
-    const base = requirementText(r)
-    const both = p.overrides[r.id]?.basis === 'approved'
-    return { key: r.id, requirementId: r.id, text: p.edits[r.id] ?? base, status: 'confirmed', quote: r.quote, edited, source: r.quote ? messageLabel(r.messageId, p.messages) : both ? 'Approved by both sides' : 'Confirmed by you' }
+    const both = p.overrides[r.id]?.basis === 'approved', look = r.id.startsWith('look:')
+    const base = both ? (r.category === 'deadline' || r.category === 'budget' ? r.description : `${r.title}: ${r.description}`) : requirementText(r)
+    return { key: r.id, requirementId: r.id, text: p.edits[r.id] ?? base, status: 'confirmed', quote: r.quote, edited, source: r.quote ? messageLabel(r.messageId, p.messages) : look ? 'Approved in Choose the look' : both ? 'Approved by both sides' : 'Confirmed by you' }
   }
   const fixed = (key: SectionKey): BriefItem[] => (p.edits[key] ? [{ key, text: p.edits[key], status: 'manual', quote: null, source: '', edited: true }] : [])
   const sections = TITLES.map(([key, title]): BriefSection => {

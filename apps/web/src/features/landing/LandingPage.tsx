@@ -1,11 +1,9 @@
 import { PROJECT_TYPE_LABELS, SAMPLE_REQUESTS, type ProjectType } from "@briefready/shared";
-import { AlertTriangle, Chrome, Shield } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Badge, Button, Card, ErrorState, Loading, Modal, Select } from "@/components/ui";
-import { previewAnalyze } from "@/features/analysis/lib/previewAnalyze";
-import { verifyEvidence } from "@briefready/shared";
-import { saveSession } from "@/features/analysis/session";
+import { AlertTriangle, Globe } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Badge, Button, Card, ErrorState, Modal, Select } from "@/components/ui";
+import { useBrief } from "@/store";
 import { LiveRequestInput } from "./LiveRequestInput";
 
 const TYPES = Object.entries(PROJECT_TYPE_LABELS) as [ProjectType, string][];
@@ -17,14 +15,15 @@ export function LandingPage() {
   const [projectType, setProjectType] = useState<ProjectType | "auto">("auto");
   const [sampleId, setSampleId] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [deepOpen, setDeepOpen] = useState(false);
-  const [deepFailed, setDeepFailed] = useState<string | null>(null);
+  const [replaceOpen, setReplaceOpen] = useState(false);
   const [extNotice, setExtNotice] = useState<string | null>(null);
 
+  const pulled = useRef("");
   useEffect(() => {
     const transferId = params.get("ext");
-    if (!transferId) return;
+    // The extension hands the message over once, so ask once.
+    if (!transferId || pulled.current === transferId) return;
+    pulled.current = transferId;
     setExtNotice("Waiting for the Chrome extension to deliver the selected message. If nothing appears, copy it from the side panel.");
     const EXT_ID = "cdbffbaelpjghhgpfanhifbgnodgbodj";
     const runtime = (window as unknown as { chrome?: { runtime?: { sendMessage: (id: string, msg: unknown, cb: (res: { text?: string | null; error?: string }) => void) => void } } }).chrome?.runtime;
@@ -51,101 +50,30 @@ export function LandingPage() {
     setError(null);
   }
 
-  function runQuick(mode: "quick" | "sample" | "deep" | "hybrid" = "quick") {
+  /** True when starting this text would replace a project that is already saved. */
+  function wouldReplace() {
+    const project = useBrief.getState().project;
+    return !!project && project.messages[0]?.text !== text;
+  }
+
+  function analyse(replace = false) {
     if (!text.trim()) {
       setError("Paste a client request, or choose a sample, before analysing.");
       return;
     }
-    setBusy(true);
-    setError(null);
-    const messages = [
-      {
-        id: "msg-original",
-        kind: "original" as const,
-        order: 0,
-        text,
-        createdAt: new Date().toISOString(),
-      },
-    ];
-    const result = previewAnalyze(messages, {
-      projectType: projectType === "auto" ? undefined : projectType,
-      sampleId,
-      mode: sampleId && mode === "quick" ? "sample" : mode,
-    });
-    saveSession({
-      messages,
-      result,
-      projectTypeOverride: projectType === "auto" ? undefined : projectType,
-      sampleId,
-      deepCheckNotice: deepFailed,
-    });
-    setBusy(false);
-    navigate("/analysis");
-  }
-
-  async function runDeep() {
-    setDeepOpen(false);
-    if (!text.trim()) {
-      setError("Paste a client request before running Deep Check.");
+    if (!replace && wouldReplace()) {
+      setReplaceOpen(true);
       return;
     }
-    setBusy(true);
-    setDeepFailed(null);
-    const messages = [
-      {
-        id: "msg-original",
-        kind: "original" as const,
-        order: 0,
-        text,
-        createdAt: new Date().toISOString(),
-      },
-    ];
+    setReplaceOpen(false);
     try {
-      const controller = new AbortController();
-      const timer = window.setTimeout(() => controller.abort(), 20000);
-      const res = await fetch("/api/deep-check", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages,
-          projectType: projectType === "auto" ? undefined : projectType,
-        }),
-        signal: controller.signal,
-      });
-      window.clearTimeout(timer);
-      if (!res.ok) throw new Error("Deep Check is unavailable.");
-      const payload = await res.json();
-      if (!payload || !Array.isArray(payload.requirements) || !Array.isArray(payload.questions) || !Array.isArray(payload.ambiguities) || !Array.isArray(payload.contradictions)) {
-        throw new Error("Deep Check returned an unexpected response format.");
-      }
-      const local = previewAnalyze(messages, {
-        projectType: projectType === "auto" ? undefined : projectType,
-        sampleId,
-        mode: "quick",
-      });
-      const deepResult = {
-        projectType: payload.projectType ?? local.projectType,
-        mode: "deep" as const,
-        requirements: verifyEvidence(payload.requirements, messages),
-        ambiguities: payload.ambiguities,
-        questions: payload.questions,
-        contradictions: payload.contradictions,
-      };
-      saveSession({
-        messages,
-        result: deepResult,
-        projectTypeOverride: projectType === "auto" ? undefined : projectType,
-        sampleId,
-        deepCheckNotice: null,
-      });
-      setDeepFailed(null);
-      setBusy(false);
+      const { project, startProject, setProjectType: setType } = useBrief.getState();
+      if (project?.messages[0]?.text === text) {
+        if (projectType !== "auto" && projectType !== project.projectType) setType(projectType);
+      } else startProject(text, { projectType: projectType === "auto" ? undefined : projectType, sample: !!sampleId });
       navigate("/analysis");
-    } catch (error) {
-      setDeepFailed(error instanceof Error ? `${error.message} Continuing with Quick Check on this device.` : "Deep Check is unavailable. Continuing with Quick Check on this device.");
-      runQuick("quick");
-    } finally {
-      setBusy(false);
+    } catch {
+      setError("This request could not be analysed. Your text is still here. Please try again.");
     }
   }
 
@@ -188,9 +116,9 @@ export function LandingPage() {
               ))}
             </Select>
           </label>
-          <a href="/extension" className="inline-flex items-center gap-2 text-sm text-muted hover:text-ink">
-            <Chrome size={16} /> Install Chrome extension
-          </a>
+          <Link to="/extension" className="inline-flex items-center gap-2 text-sm text-muted hover:text-ink">
+            <Globe size={16} /> Install Chrome extension
+          </Link>
         </div>
 
         <div className="mb-3 flex items-start gap-2 rounded-xl bg-line/50 px-3 py-2 text-sm text-muted">
@@ -209,22 +137,11 @@ export function LandingPage() {
         />
 
         {error ? <ErrorState title="Cannot analyse yet" body={error} /> : null}
-        {deepFailed ? (
-          <p className="mt-3 text-sm text-unclear" role="status">
-            {deepFailed}
-          </p>
-        ) : null}
-        {busy ? <Loading label="Analysing request…" /> : null}
 
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button onClick={() => runQuick(sampleId ? "sample" : "quick")} disabled={busy}>
-            Analyse Request
-          </Button>
-          <Button variant="secondary" onClick={() => setDeepOpen(true)} disabled={busy}>
-            Deep Check (optional)
-          </Button>
+          <Button onClick={() => analyse()}>Analyse Request</Button>
         </div>
-        <p className="mt-2 text-xs text-muted">Analyse Request runs Quick Check: on-device, no network. Deep Check sends text to an external AI service only after you agree.</p>
+        <p className="mt-2 text-xs text-muted">Quick Check runs on this device and does not use the network.</p>
       </Card>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-3">
@@ -242,18 +159,12 @@ export function LandingPage() {
         </Card>
       </div>
 
-      <Modal open={deepOpen} title="Deep Check privacy notice" onClose={() => setDeepOpen(false)}>
+      <Modal open={replaceOpen} title="Start a new project?" onClose={() => setReplaceOpen(false)}>
         <div className="space-y-3 text-sm">
-          <p className="flex gap-2">
-            <Shield size={16} className="mt-0.5 shrink-0" />
-            Deep Check sends this project text to an external AI service. It is optional. Quick Check does not leave this device.
-          </p>
-          <p>Do not include secrets. Suggestions from the AI are never treated as confirmed requirements until evidence is verified.</p>
-          <div className="flex gap-2">
-            <Button onClick={runDeep}>I agree — run Deep Check</Button>
-            <Button variant="secondary" onClick={() => setDeepOpen(false)}>
-              Cancel
-            </Button>
+          <p>One project is saved in this browser at a time. Starting this one deletes the saved brief, replies and history. Export the old brief first if you need it.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => analyse(true)}>Replace it</Button>
+            <Button variant="secondary" onClick={() => setReplaceOpen(false)}>Keep the saved project</Button>
           </div>
         </div>
       </Modal>
