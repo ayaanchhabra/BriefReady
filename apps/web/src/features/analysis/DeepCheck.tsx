@@ -45,7 +45,7 @@ export function DeepCheck({ p }: { p: Project }) {
       {error ? <p role="alert" className="mt-2 text-[var(--danger)]">{error} Your Quick Check result is still here and still works.</p> : null}
       <Modal open={asking} title="Send this text to an AI service?" onClose={close}>
         <div className="space-y-3 text-sm">
-          <p>Deep Check sends {messages.length === 1 ? "the client message" : `all ${messages.length} client messages`} to Google Gemini, an external AI service. On its free plan, Google may use the text to improve its products, and people may read it.</p>
+          <p>Deep Check sends {messages.length === 1 ? "the client message" : `all ${messages.length} client messages`} to Groq, an external AI service. Groq says it does not normally keep the text, but it may store it for up to 30 days to fix errors or check for abuse.</p>
           <p>Do not continue if the messages contain passwords, private data or anything confidential.</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={run}>I agree, send it</Button>

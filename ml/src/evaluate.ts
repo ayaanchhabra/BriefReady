@@ -50,14 +50,20 @@ const gain = [f1(both.confirmedPrecision, both.confirmedRecall) - f1(rules.confi
 const helps = Math.max(...gain) > 0 && Math.min(...gain) >= 0 && both.confirmedPrecision! >= rules.confirmedPrecision!;
 const rows = [rules, both];
 
-let llm = "Not measured. Add GEMINI_API_KEY to .env and run this again.";
-if (process.env.GEMINI_API_KEY) {
+let llm = "Not measured. Add GROQ_API_KEY to .env and run this again.";
+if (process.env.GROQ_API_KEY) {
   const alone: { result: Output; ms: number }[] = [], hybrid: typeof alone = [];
   try {
     for (const [i, s] of samples.entries()) {
-      if (i) await new Promise((ok) => setTimeout(ok, 6000)); // The free plan allows only a few requests a minute.
-      const start = performance.now();
-      const reply = await deepCheck({ messages: messageOf(s), projectType: s.type }, "evaluate-" + i, { key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL });
+      const ask = () => deepCheck({ messages: messageOf(s), projectType: s.type }, "evaluate-" + i, { key: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL });
+      let start = performance.now(), reply = await ask();
+      // The free plan has a limit for each minute. Waiting is not counted in the time.
+      for (let tries = 0; reply.status === 429 && tries < 3; tries++) {
+        console.log("Free limit reached. Waiting one minute.");
+        await new Promise((ok) => setTimeout(ok, 61000));
+        start = performance.now();
+        reply = await ask();
+      }
       if ("error" in reply.body) throw new Error("message " + (i + 1) + ": " + reply.body.error);
       const ms = performance.now() - start;
       const joined = merge(analyze(messageOf(s), { classifier: helps ? classifier : null }), reply.body, {}, messageOf(s));
@@ -66,7 +72,7 @@ if (process.env.GEMINI_API_KEY) {
       console.log("Deep Check " + (i + 1) + " of " + samples.length);
     }
     rows.push(score("Deep Check only", alone), score("Quick Check + Deep Check", hybrid));
-    llm = "Measured with " + (process.env.GEMINI_MODEL || "the default model") + ".";
+    llm = "Measured with " + (process.env.GROQ_MODEL || "the default model") + ".";
   } catch (e) { llm = "Not measured. It stopped at " + (e as Error).message; }
 }
 

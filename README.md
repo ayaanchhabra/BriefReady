@@ -9,7 +9,7 @@ Live site: https://brief-ready-web-ecru.vercel.app
 ## What it does
 
 - **Analysis** reads the request in your browser. Every confirmed point has an exact quote. Anything else says "To be confirmed".
-- **Deep Check** (optional) asks Google Gemini for a second reading, only after you agree. Points that only the AI found stay Unclear until you check them.
+- **Deep Check** (optional) asks an AI model on Groq for a second reading, only after you agree. Points that only the AI found stay Unclear until you check them.
 - **Literal Build** shows what you would get from only the words that were said, and **Choose the look** agrees the design.
 - **Expectations** lets the freelancer and the client answer separately, then compares. **Check-in** sends questions by link or QR code.
 - **Disputes** shows made-up examples of what could go wrong, with a question that prevents each one.
@@ -46,8 +46,8 @@ Everything works without these, except the feature named. Add them in Vercel und
 
 | Name | Needed for |
 | --- | --- |
-| `GEMINI_API_KEY` | Deep Check. Mark it Sensitive. Never start its name with `VITE_`. |
-| `GEMINI_MODEL` | Optional. Another Gemini model for Deep Check. |
+| `GROQ_API_KEY` | Deep Check. Mark it Sensitive. Never start its name with `VITE_`. |
+| `GROQ_MODEL` | Optional. Another Groq model for Deep Check. It must support strict structured outputs. |
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Expectations on two devices |
 
 For Supabase, run `supabase/migrations/001_sessions.sql` and then `002_access.sql` in the SQL Editor.
@@ -55,7 +55,7 @@ For Supabase, run `supabase/migrations/001_sessions.sql` and then `002_access.sq
 ## Privacy
 
 - Quick Check never uses the network.
-- Deep Check sends the client messages to Google Gemini. On the free plan, Google may use that text to improve its products.
+- Deep Check sends the client messages to Groq. Groq says it does not normally keep the text, but it may store it for up to 30 days to fix errors or check for abuse. You can turn that off in Groq under Data Controls.
 - Check-in links are not encrypted. Anyone with the link can read the questions in it.
 - Online Expectations sessions stop working after 7 days.
 

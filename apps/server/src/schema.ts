@@ -9,16 +9,16 @@ const CATEGORIES = [
 ];
 const text = { type: "string" };
 const list = { type: "array", items: text };
-const obj = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties) });
+const obj = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
 
-/** What Gemini must return. It gives quotes only. This server finds the positions itself. */
+/** What the AI must return. It gives quotes only. This server finds the positions itself. */
 export const SCHEMA = obj({
-  items: { type: "array", maxItems: 40, items: obj({
+  items: { type: "array", items: obj({
     title: text, category: { type: "string", enum: CATEGORIES }, status: { type: "string", enum: ["confirmed", "unclear", "missing"] },
     message: { type: "integer" }, quote: text, meaning: text, question: text, priority: { type: "string", enum: ["dealbreaker", "important", "later"] },
     whyUnclear: text, interpretations: list, consequences: list,
   }) },
-  contradictions: { type: "array", maxItems: 10, items: obj({ messageA: { type: "integer" }, quoteA: text, messageB: { type: "integer" }, quoteB: text, explanation: text }) },
+  contradictions: { type: "array", items: obj({ messageA: { type: "integer" }, quoteA: text, messageB: { type: "integer" }, quoteB: text, explanation: text }) },
 });
 
 const str = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
