@@ -80,9 +80,9 @@ function ClientForm({ questions }: { questions: Question[] }) {
   );
 }
 
-interface Props { questions: Question[]; onImport?: (replies: Reply[]) => void }
+interface Props { questions: Question[]; matches: (replies: Reply[]) => number; onImport: (replies: Reply[]) => void }
 
-export default function Checkin({ questions, onImport }: Props) {
+export default function Checkin({ questions, matches, onImport }: Props) {
   const [hash, setHash] = useState(window.location.hash);
   const [imported, setImported] = useState(false);
   const [pasted, setPasted] = useState('');
@@ -101,7 +101,9 @@ export default function Checkin({ questions, onImport }: Props) {
       <p>Check these with your client. A link can be edited by anyone who has it.</p>
       <p className="whitespace-pre-wrap">{asText(data.replies)}</p>
       <Copy label="Copy answers" value={asText(data.replies)} />
-      {onImport && <button className={button} disabled={imported} onClick={() => { onImport(data.replies); setImported(true); }}>{imported ? 'Imported' : 'Import into project'}</button>}
+      {imported || matches(data.replies) > 0
+        ? <button className={button} disabled={imported} onClick={() => { onImport(data.replies); setImported(true); }}>{imported ? 'Imported' : 'Import into project'}</button>
+        : <p role="status">Nothing to import. These answers were already imported, are all “Unsure”, or belong to a project that is not saved in this browser.</p>}
     </main>
   );
 

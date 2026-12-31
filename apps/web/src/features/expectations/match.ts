@@ -4,7 +4,7 @@ export const OTHER = 'Something else';
 export const UNSURE = 'Unsure';
 
 export const isComplete = (a?: Answer) => !!a && (a.choice !== OTHER || !!a.other?.trim());
-export const answerText = (a?: Answer) => !a ? 'No answer' : a.choice === OTHER ? `${OTHER}: ${a.other}` : a.choice;
+export const answerText = (a?: Answer) => !a ? 'No answer' : a.choice === OTHER ? a.other!.trim() : a.choice;
 
 export function compare(f?: Answer, c?: Answer): Match {
   if (!isComplete(f) || !isComplete(c)) return 'awaiting';
