@@ -4,3 +4,4 @@ dist
 .env.*
 !.env.example
 apps/web/public/briefready-extension.zip
+ml/model.json

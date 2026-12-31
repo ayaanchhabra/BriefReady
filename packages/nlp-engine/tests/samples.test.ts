@@ -111,3 +111,11 @@ test("ids stay the same when analysed again", () => {
   const text = "Need a modern website with a contact form ASAP";
   expect(run(text).requirements.map((r) => r.id)).toEqual(run(text).requirements.map((r) => r.id));
 });
+
+test("abilities, duties, prices and polite talk", () => {
+  expect(items("Customers should see their old orders. My team will enter the products. We provide the photos.", "confirmed")).toEqual(
+    ["client_responsibility: My team will enter the products", "client_responsibility: We provide the photos", "feature: Customers should see their old orders"]);
+  expect(items("Need a catalogue. We can pay 2000 per episode. Skip the reviews part.", "confirmed")).toEqual(expect.arrayContaining(["deliverable: catalogue", "exclusion: Skip the reviews part"]));
+  expect(items("Don't make it too expensive.", "unclear")).toEqual(expect.arrayContaining(["budget: too expensive"]));
+  expect(run("Thanks for the quick reply. I am not very technical. We spoke last week.").requirements.filter((r) => r.quote)).toEqual([]);
+});

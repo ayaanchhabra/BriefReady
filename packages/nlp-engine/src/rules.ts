@@ -1,5 +1,6 @@
 import * as chrono from "chrono-node";
 import type { Message, Requirement } from "@briefready/types";
+import { classify, type Classifier, type Label } from "./classifier";
 import { findVague } from "./lexicon";
 import { split } from "./split";
 import { scopes, type Scope } from "./scope";
@@ -7,14 +8,16 @@ import { scopes, type Scope } from "./scope";
 const N = "(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch)";
 const re = (source: string) => new RegExp("(?<![\\p{L}\\p{N}])(?:" + source + ")(?![\\p{L}\\p{N}])", "giu");
 
-const DUTY_VERB = "(?:send|share|provide|give|write|handle|upload|supply|arrange|buy|manage|maintain|prepare|take care of|pay for|host)";
-const CLIENT_DUTY = re("(?:i|we)(?:['\u2019]ll| will| shall| can|['\u2019]m going to) (?:also )?" + DUTY_VERB + "|(?:de |bhej )?(?:dunga|dungi|denge)|bhej denge");
-const FREELANCER_DUTY = re("you(?:['\u2019]ll| will| should| must| need to| have to)? (?:also )?" + DUTY_VERB + "|please " + DUTY_VERB);
-const BUDGET = re("(?:budget[^,.\\n]{0,20}?)?(?:(?:\u20B9|\\$|rs\\.?|inr|usd)\\s?\\d[\\d,]*k?|\\d[\\d,]*k?\\s?(?:rupees|rs|inr|dollars|usd|lakhs?|lacs?))|budget[^,.\\n\\d]{0,25}\\d[\\d,]*k?");
+const DUTY_VERB = "(?:send|share|provide|give|write|handle|upload|supply|arrange|buy|manage|maintain|prepare|take care of|pay for|host|bring|enter|update|check|pick)";
+const CLIENT_DUTY = re("(?:i|we)(?:['\u2019]ll| will| shall| can|['\u2019]m going to) (?:also )?" + DUTY_VERB + "|(?:i|we) (?:already |will )?(?:provide|bring|pay for|own|handle|supply)|(?:my|our) \\p{L}+(?: \\p{L}+)? will " + DUTY_VERB + "|is on (?:us|me)|(?:de |bhej )?(?:dunga|dungi|denge)|bhej denge");
+const FREELANCER_DUTY = re("you(?:['\u2019]ll| will| should| must| need to| have to)? (?:also )?" + DUTY_VERB + "|please " + DUTY_VERB + "|(?:aap|tum)(?: \\p{L}+){1,4} (?:karoge|karna|doge|dena)");
+const BUDGET = re("(?:budget[^,.\\n]{0,20}?)?(?:(?:\u20B9|\\$|rs\\.?|inr|usd)\\s?\\d[\\d,]*k?|\\d[\\d,]*k?\\s?(?:rupees|rs|inr|dollars|usd|lakhs?|lacs?))|budget[^,.\\n\\d]{0,25}\\d[\\d,]*k?|(?:spend|pay|limit is|not more than|set aside)(?: up to| around| about)? \\d[\\d,]{2,}k?|\\d+k (?:a|per) (?:month|week|\\p{L}+)|(?:limit is|under|up to) \\d+k|\\d{3,} per (?:episode|post|article|page|photo|product|piece|video|month|week)");
 const NOT_HAVING = /\b(?:don['\u2019]?t|do not) have\b|\bnahin? hai\b/i;
-const SMALL_TALK = /\b(?:no|not a) (?:problem|rush|worries|issue|hurry)\b|\b(?:don['\u2019]?t|do not) worry\b|^\s*(?:no|nahi|not)\s*$/i;
+const SMALL_TALK = /\b(?:no|not a) (?:problem|rush|worries|issue|hurry)\b|\b(?:don['\u2019]?t|do not) worry\b|^\s*(?:no|nahi|not)\s*$|\b(?:i am|i['\u2019]m|we are|we['\u2019]re) not\b|\bquick (?:one|question|reply|response|call|note|chat)\b/i;
 const DATE_CUE = /\b(?:by|before|deadline|due|need|needed|launch|live|ready|deliver\w*|finish\w*|complete\w*|within|in|till|until|tak|chah?iye|date)\b/i;
 const GOAL = re("(?:so that|so (?:my|our|customers|people|users|they)|(?:the |our |my )?(?:goal|aim|purpose|objective) is|to (?:increase|attract|sell|promote|showcase|show off|get more|reach|grow|improve|help|let|allow|bring|advertise|take orders))");
+/** "Customers should see their orders": what somebody must be able to do. */
+const ABILITY = /^(?!(?:it|i|we|you|this|that|please)\b)(?:the |our |my |each |every )?[\p{L}]+(?: [\p{L}]+){0,2} (?:should|must|can|needs? to) (?:also )?(?:be able to )?[\p{L}]+|\b(?:kar|dekh|bhej|le|de|daal|book|order) (?:sake|sakein|sakte|paye)\b/iu;
 const PASS = re("(?:it |they |the (?:site|website|app|page|video) )?(?:must|should) (?:load|open|work|run|pass|support)[^,]*|(?:done|finished|complete|accepted) when[^,]*");
 
 const PAGE_NAME = "(?:home|about(?: us)?|services?|menu|contact(?: us)?|gallery|portfolio|blog|faqs?|pricing|products?|shop|testimonials?|reviews|team|careers?|booking|events?)";
@@ -24,7 +27,7 @@ const FACTS: [string, string | null, RegExp][] = [
   ["page_count", "Page count", PAGE_COUNT],
   ["page", null, re(PAGE_NAME + " (?:pages?|screens?)|(?!(?:a|an|the|" + N + "|each|every|per|of|this|landing|new|more|web|single|all|other|extra)\\b)[\\p{L}]+ (?:page|screen)")],
   ["frequency", "Posting frequency", re(N + " (?:posts?|reels?) (?:per|a|every) (?:day|week|month)|daily posts?|weekly posts?")],
-  ["deliverable", null, re("(?:" + N + " )?(?:websites?|web sites?|landing pages?|mobile apps?|android apps?|ios apps?|web apps?|apps?|logos?|posters?|brochures?|banners?|flyers?|business cards?|videos?|reels?|blog (?:posts?|articles?)|articles?|blogs|product descriptions?)|" + N + " (?:edited )?(?:photos?|images?|posts?|designs?)")],
+  ["deliverable", null, re("(?:" + N + " )?(?:websites?|web sites?|landing pages?|mobile apps?|android apps?|ios apps?|web apps?|apps?|logos?|posters?|brochures?|banners?|flyers?|business cards?|videos?|reels?|blog (?:posts?|articles?)|articles?|blogs|product descriptions?|online (?:stores?|shops?|portals?)|e-?commerce (?:site|store|website)|portals?|catalogues?|menu cards?|visiting cards?|pitch decks?|infographics?|podcasts?|(?:packaging|t-?shirt|invitation|menu) designs?|(?:wedding|party) (?:cards?|invites?)|newsletters? templates?)|" + N + " (?:edited )?(?:photos?|images?|posts?|designs?)")],
   ["feature", null, re("(?:contact|enquiry|inquiry|feedback|order) form|log ?in|sign ?in|sign ?up|online payments?|upi payments?|payments?|online (?:ordering|orders?|booking)|bookings?|appointments?|(?:shopping )?cart|checkout|search(?: bar)?|(?:live )?chat|(?:photo )?gallery|reviews?|notifications?|newsletter|admin (?:panel|dashboard)|dashboard|google maps?|map|whatsapp button|order tracking|coupons?|wishlist|dark mode")],
   ["platforms", "Platform", re("android|ios|iphone")],
   ["mobile_responsive", "Mobile support", re("(?:work|open|look)s? (?:well |good |properly )?(?:on|in) (?:(?:all|my|the|both) )?(?:phones?|mobiles?|tablets?)")],
@@ -47,6 +50,8 @@ const QUESTIONS: Record<string, (quote: string) => string> = {
 const DEALBREAKER = new Set(["deadline", "budget", "page_count"]);
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const slug = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+
+const categoryOf = (label: Label, text: string) => label !== "responsibility" ? label : /\b(?:you|aap|tum)\b/i.test(text) ? "freelancer_responsibility" : "client_responsibility";
 
 export interface Span { start: number; end: number; quote: string; }
 
@@ -79,10 +84,10 @@ export function listedPages(text: string): { count: Span | null; wanted: number;
 
 const clauseDate = (message: Message) => { const d = new Date(message.createdAt); return Number.isNaN(d.getTime()) ? new Date() : d; };
 export const datesIn = (text: string, message: Message) =>
-  // "May" and "2 min" alone are not dates.
-  chrono.parse(text, clauseDate(message)).filter((d) => !/^(?:may|sun|sat|now|\d+\s?(?:min|sec)\w*)$/i.test(d.text) && (d.start.isCertain("day") || d.start.isCertain("weekday") || d.start.isCertain("month")));
+  // "May" and "2 min" alone are not dates, and "last week" is never a deadline.
+  chrono.parse(text, clauseDate(message)).filter((d) => !/^(?:may|sun|sat|now|yesterday|\d+\s?(?:min|sec)\w*|(?:last|past)\b.*|.*\bago)$/i.test(d.text) && (d.start.isCertain("day") || d.start.isCertain("weekday") || d.start.isCertain("month")));
 
-export function extract(message: Message): Requirement[] {
+export function extract(message: Message, classifier: Classifier | null = null): Requirement[] {
   const found: (Requirement & { clause: number })[] = [];
   const seen = new Map<string, number>();
   const pages = listedPages(message.text).flatMap((l) => l.names);
@@ -104,6 +109,15 @@ export function extract(message: Message): Requirement[] {
     });
   };
 
+  /** For words that no rule understood. A weak guess stays unclear, and a very weak one is dropped. */
+  function suggest({ model, thresholds }: Classifier, scope: Scope, clause: number) {
+    const { label, confidence } = classify(scope.text, model);
+    if (label === "none" || confidence < thresholds.suggest) return;
+    push(scope, clause, categoryOf(label, scope.text), scope.start, scope.text, { unclear: confidence < thresholds.confirm, title: capital(scope.text) });
+    const added = found.at(-1)!;
+    found[found.length - 1] = { ...added, detectedBy: "classifier", confidence: Math.round(confidence * 100) / 100, needsReview: added.status === "unclear" };
+  }
+
   for (const p of pages) {
     const scope: Scope = { text: p.quote + " page", start: p.start, end: p.end, kind: "stated" };
     push(scope, -1, "page", p.start, p.quote, { title: capital(p.quote.replace(/ pages?$/i, "")) + " page" });
@@ -118,6 +132,9 @@ export function extract(message: Message): Requirement[] {
 
       if (scope.kind === "unsure") { push(scope, index, "constraint", scope.start, text, { title: capital(text) }); continue; }
       if (scope.kind === "excluded") {
+        // "Don't make it too expensive" is a vague budget, not something to leave out.
+        const price = findVague(text).find((h) => h.entry.category === "budget");
+        if (price) { push(scope, index, "budget", scope.start + price.start, price.phrase, { unclear: true, question: price.entry.question }); continue; }
         push(scope, index, NOT_HAVING.test(text) ? "constraint" : "exclusion", scope.start, text, { title: capital(text) });
         continue;
       }
@@ -157,6 +174,9 @@ export function extract(message: Message): Requirement[] {
         push(scope, index, tone ? "tone" : hit.entry.category, scope.start + hit.start, hit.phrase,
           { unclear: true, title: tone ? "Tone" : undefined, question: tone ? "How should the writing sound?" : hit.entry.question });
       }
+      const nothing = !found.some((r) => r.start! < scope.end && r.end! > scope.start);
+      if (nothing && ABILITY.test(text)) push(scope, index, "feature", scope.start, text, { title: capital(text) });
+      else if (classifier && nothing) suggest(classifier, scope, index);
     }
   });
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
 import { AppLayout, ToastProvider } from "../components/ui";
+import { AccuracyPage } from "../features/accuracy/AccuracyPage";
 import { AnalysisPage } from "../features/analysis/AnalysisPage";
 import { BriefPage } from "../features/brief/BriefPage";
 import { ExtensionGuidePage } from "../features/landing/ExtensionGuidePage";
@@ -20,6 +21,7 @@ const router = createBrowserRouter([
       { path: "/", element: <LandingPage /> },
       { path: "/analysis", element: <AnalysisPage /> },
       { path: "/extension", element: <ExtensionGuidePage /> },
+      { path: "/accuracy", element: <AccuracyPage /> },
       ...Object.entries(personCPages).map(([path, element]) => ({ path, element })),
       { path: "/brief", element: <Paper><BriefPage /></Paper> },
       { path: "/scope", element: <Paper><ScopePage /></Paper> },
