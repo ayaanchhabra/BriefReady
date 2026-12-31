@@ -1,32 +1,32 @@
-import { createBrowserRouter, Link, Outlet, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, Navigate, RouterProvider } from "react-router-dom";
+import { AppLayout, ToastProvider } from "../components/ui";
+import { AnalysisPage } from "../features/analysis/AnalysisPage";
+import { BriefPage } from "../features/brief/BriefPage";
+import { ExtensionGuidePage } from "../features/landing/ExtensionGuidePage";
+import { LandingPage } from "../features/landing/LandingPage";
 import { personCPages } from "../features/literal-build/pages";
-
-const pages = [
-  ["/", "Home"], ["/analysis", "Analysis"], ["/build", "Build"], ["/expectations", "Expectations"],
-  ["/checkin", "Check-in"], ["/disputes", "Disputes"], ["/brief", "Brief"], ["/scope", "Scope"],
-];
-
-function Layout() {
-  return (
-    <>
-      <nav style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 16 }}>
-        {pages.map(([path, name]) => <Link key={path} to={path}>{name}</Link>)}
-      </nav>
-      <Outlet />
-    </>
-  );
-}
+import { ScopePage } from "../features/scope/ScopePage";
+import { ProjectGate } from "./ProjectGate";
 
 const router = createBrowserRouter([
   {
-    element: <Layout />,
-    children: pages.map(([path, name]) => ({
-      path,
-      element: personCPages[path] ?? <main style={{ padding: 16 }}><h1>{name}</h1><p>Coming soon.</p></main>,
-    })),
+    element: <AppLayout />,
+    children: [
+      { path: "/", element: <LandingPage /> },
+      { path: "/analysis", element: <AnalysisPage /> },
+      { path: "/extension", element: <ExtensionGuidePage /> },
+      ...Object.entries(personCPages).map(([path, element]) => ({ path, element })),
+      { path: "/brief", element: <ProjectGate><BriefPage /></ProjectGate> },
+      { path: "/scope", element: <ProjectGate><ScopePage /></ProjectGate> },
+      { path: "*", element: <Navigate to="/" replace /> },
+    ],
   },
 ]);
 
 export default function AppRouter() {
-  return <RouterProvider router={router} />;
+  return (
+    <ToastProvider>
+      <RouterProvider router={router} />
+    </ToastProvider>
+  );
 }
