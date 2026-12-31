@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BriefReady</title>
+    <link rel="stylesheet" href="./sidepanel.css" />
+  </head>
+  <body>
+    <main id="app">
+      <header>
+        <h1>BriefReady</h1>
+        <p class="tag">Quick Check — on this device</p>
+      </header>
+      <section id="status" class="banner" hidden></section>
+      <label class="block">
+        Selected message
+        <textarea id="source" rows="8" placeholder="Select text on the page, or paste it here if this page blocks access."></textarea>
+      </label>
+      <p class="hint">Rendered as plain text. The page is never edited.</p>
+      <div class="actions">
+        <button id="analyse" type="button">Run Quick Check</button>
+        <button id="copy-msg" type="button" class="ghost">Copy message</button>
+      </div>
+      <div id="counts" class="counts" hidden></div>
+      <div id="preview" class="preview" hidden></div>
+      <ul id="items"></ul>
+      <h2>Questions</h2>
+      <ol id="questions"></ol>
+      <div class="actions">
+        <button id="copy-q" type="button" class="ghost">Copy questions</button>
+        <button id="open" type="button">Open full brief</button>
+      </div>
+    </main>
+    <script type="module" src="./sidepanel.ts"></script>
+  </body>
+</html>
