@@ -3,11 +3,7 @@ import { resolve } from "node:path";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 
 export default defineConfig({
-  plugins: [
-    viteStaticCopy({
-      targets: [{ src: "src/manifest.json", dest: "." }],
-    }),
-  ],
+  plugins: [viteStaticCopy({ targets: [{ src: "src/manifest.json", dest: "." }] })],
   build: {
     outDir: "dist",
     emptyOutDir: true,
@@ -15,7 +11,6 @@ export default defineConfig({
       input: {
         background: resolve(__dirname, "src/background.ts"),
         sidepanel: resolve(__dirname, "src/sidepanel.html"),
-        content: resolve(__dirname, "src/content.ts"),
       },
       output: {
         entryFileNames: "[name].js",
