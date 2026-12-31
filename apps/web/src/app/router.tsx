@@ -1,4 +1,5 @@
 import { createBrowserRouter, Link, Outlet, RouterProvider } from "react-router-dom";
+import { personCPages } from "../features/literal-build/pages";
 
 const pages = [
   ["/", "Home"], ["/analysis", "Analysis"], ["/build", "Build"], ["/expectations", "Expectations"],
@@ -21,7 +22,7 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: pages.map(([path, name]) => ({
       path,
-      element: <main style={{ padding: 16 }}><h1>{name}</h1><p>Coming soon.</p></main>,
+      element: personCPages[path] ?? <main style={{ padding: 16 }}><h1>{name}</h1><p>Coming soon.</p></main>,
     })),
   },
 ]);

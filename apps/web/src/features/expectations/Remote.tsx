@@ -1,0 +1,105 @@
+import { useCallback, useEffect, useState } from 'react';
+import { createSession, remoteReady, submitClient, viewSession, type Session } from '../../lib/supabase/sessions';
+import { answerText, compare, isComplete, summarise, OTHER, UNSURE, type Answer } from './match';
+import type { Scenario } from './temp/scenarios';
+
+type Answers = Record<string, Answer>;
+const page = 'mx-auto max-w-2xl space-y-4 p-4 text-left text-slate-900 dark:text-slate-100';
+const button = 'rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-40';
+const box = 'rounded-lg border border-slate-300 p-4 dark:border-slate-600';
+const linkFor = (token: string) => `${window.location.href.split('#')[0]}#${token}`;
+
+export default function Remote({ scenarios }: { scenarios: Scenario[] }) {
+  const [token, setToken] = useState(window.location.hash.slice(1));
+  const [session, setSession] = useState<Session<Scenario, Answers> | null>(null);
+  const [answers, setAnswers] = useState<Answers>({});
+  const [clientLink, setClientLink] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!token || !remoteReady) return;
+    try {
+      const found = await viewSession<Scenario, Answers>(token);
+      setSession(found);
+      setNote(found ? '' : 'This link is wrong or has expired.');
+    } catch { setNote('Could not connect. Try again.'); }
+  }, [token]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const update = () => { setToken(window.location.hash.slice(1)); setSession(null); setAnswers({}); setNote(''); };
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+
+  async function send() {
+    setBusy(true); setNote('');
+    try {
+      if (!token) {
+        const made = await createSession(scenarios, answers);
+        setClientLink(linkFor(made.client));
+        window.location.hash = made.owner;
+      } else {
+        if (!(await submitClient(token, answers))) setNote('Answers were already sent, or the link expired.');
+        await load();
+      }
+    } catch { setNote('Could not send. Try again.'); }
+    setBusy(false);
+  }
+
+  if (!remoteReady) return <main className={page}>Online sessions are not set up. Use same-device mode instead.</main>;
+  if (token && !session) return <main className={page}><p role="status">{note || 'Loading…'}</p><button className={button} onClick={() => void load()}>Try again</button></main>;
+
+  if (session?.role === 'freelancer' && !session.client) return (
+    <main className={page}>
+      <h1 className="text-2xl font-bold">Waiting for the client</h1>
+      {clientLink
+        ? <><p>Send this link to your client. It works for 7 days.</p><p className="break-all">{clientLink}</p></>
+        : <p>Use the client link you already sent.</p>}
+      <p>Save this page’s address to see the results later. Don’t share it: it shows your answers.</p>
+      <button className={button} onClick={() => void load()}>Check for answers</button>
+      <p role="status">{note}</p>
+    </main>
+  );
+
+  if (session?.client && session.freelancer) {
+    const results = session.scenarios.map(s => compare(session.freelancer![s.id], session.client![s.id]));
+    const total = summarise(results);
+    return (
+      <main className={page}>
+        <h1 className="text-2xl font-bold">How your answers compare</h1>
+        <p>Matching: {total.matching}. Conflicting: {total.conflicting}. Unresolved: {total.unresolved}.</p>
+        {session.scenarios.map((s, i) => (
+          <section key={s.id} className={box}>
+            <h2 className="font-semibold">{s.prompt}</h2>
+            <p>Freelancer: {answerText(session.freelancer![s.id])}</p>
+            <p>Client: {answerText(session.client![s.id])}</p>
+            <p className="font-semibold capitalize">{results[i]}</p>
+          </section>
+        ))}
+      </main>
+    );
+  }
+
+  const list = session?.scenarios ?? scenarios;
+  const set = (id: string, a: Answer) => setAnswers(all => ({ ...all, [id]: a }));
+  return (
+    <main className={page}>
+      <h1 className="text-2xl font-bold">{token ? 'Your answers' : 'Answer first, then invite your client'}</h1>
+      {list.map(s => (
+        <fieldset key={s.id} className={box}>
+          <legend className="font-semibold">{s.prompt}</legend>
+          {[...s.options, OTHER, UNSURE].map(o => (
+            <label key={o} className="flex gap-2 py-1">
+              <input type="radio" name={s.id} checked={answers[s.id]?.choice === o} onChange={() => set(s.id, { choice: o })} />{o}
+            </label>
+          ))}
+          {answers[s.id]?.choice === OTHER && <input className="mt-2 w-full rounded border border-slate-400 bg-transparent p-2" aria-label="Your answer" maxLength={400} value={answers[s.id].other ?? ''} onChange={e => set(s.id, { choice: OTHER, other: e.target.value })} />}
+        </fieldset>
+      ))}
+      <button className={button} disabled={busy || list.length === 0 || !list.every(s => isComplete(answers[s.id]))} onClick={() => void send()}>{busy ? 'Sending…' : 'Submit my answers'}</button>
+      <p role="status">{note}</p>
+    </main>
+  );
+}
