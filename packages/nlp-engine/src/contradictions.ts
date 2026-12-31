@@ -1,5 +1,5 @@
 import * as chrono from "chrono-node";
-import type { Contradiction, Evidence, Message, Requirement } from "@briefready/shared";
+import type { Contradiction, Evidence, Message, Requirement } from "@briefready/types";
 
 const NUMBERS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 

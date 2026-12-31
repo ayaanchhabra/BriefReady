@@ -1,5 +1,5 @@
 import * as chrono from "chrono-node";
-import type { Message, Requirement } from "@briefready/shared";
+import type { Message, Requirement } from "@briefready/types";
 import { findVague } from "./lexicon";
 import { split } from "./split";
 

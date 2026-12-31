@@ -9,8 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@briefready/shared": "workspace:*",
-    "chrono-node": "^2.10.4",
-    "compromise": "^14.22.1"
+    "@briefready/types": "workspace:*",
+    "chrono-node": "^2.10.4"
   }
 }

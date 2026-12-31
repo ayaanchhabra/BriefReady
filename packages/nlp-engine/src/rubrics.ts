@@ -1,4 +1,4 @@
-import type { Priority, ProjectType, Requirement } from "@briefready/shared";
+import type { Priority, ProjectType, Requirement } from "@briefready/types";
 
 export function detectType(text: string): ProjectType {
   const types: [ProjectType, RegExp][] = [

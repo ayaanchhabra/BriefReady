@@ -1,4 +1,4 @@
-import type { AnalysisResult, Message, ProjectType } from "@briefready/shared";
+import type { AnalysisResult, Message, ProjectType } from "@briefready/types";
 import { contradictions } from "./contradictions";
 import { findVague } from "./lexicon";
 import { detectType, missing } from "./rubrics";
