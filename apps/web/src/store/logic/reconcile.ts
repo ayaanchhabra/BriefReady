@@ -102,7 +102,7 @@ export function syncQuestions(p: Project, fresh: Question[], requirements: Requi
   for (const q of fresh) if (!list.has(q.id)) list.set(q.id, { ...q, order: list.size })
   for (const r of requirements) {
     if (r.status === 'confirmed' || !r.clarificationQuestion) continue
-    if ([...list.values()].some(q => q.requirementId === r.id)) continue
+    if ([...list.values()].some(q => q.requirementId === r.id || (q.state === 'open' && normal(q.text) === normal(r.clarificationQuestion)))) continue
     list.set(`q:${r.id}`, { id: `q:${r.id}`, requirementId: r.id, text: r.clarificationQuestion, type: 'text', priority: r.priority, order: list.size, state: 'open' })
   }
   return [...list.values()].flatMap(q => {

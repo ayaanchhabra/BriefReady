@@ -43,7 +43,7 @@ export const topicsOf = (text: string) => TOPICS.filter(t => t.pattern.test(text
 export const textOf = (r: Pick<Requirement, 'title' | 'quote' | 'description'>) => `${r.title} ${r.quote ?? ''}`
 
 /** Categories that can only have one answer, so a later statement replaces or contradicts an earlier one. */
-const MANY = new Set(['objective', 'deliverable', 'feature', 'page', 'pages', 'content', 'responsibility', 'client_responsibility', 'freelancer_responsibility', 'constraint', 'exclusion', 'other', 'functionality'])
+const MANY = new Set(['objective', 'deliverable', 'feature', 'page', 'pages', 'content', 'responsibility', 'client_responsibility', 'freelancer_responsibility', 'constraint', 'exclusion', 'other', 'functionality', 'formats', 'platforms'])
 export const isSingle = (category: string) => !MANY.has(category)
 export const words = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter(w => !STOP.has(w)).map(w => w.replace(/s$/, '')))
 const STOP = new Set('the and for with that this need needs want wants should have has can will please add also our you your not without from launch page website app site'.split(' '))
