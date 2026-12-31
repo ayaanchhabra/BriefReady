@@ -12,6 +12,6 @@ export async function POST(request: Request) {
   let body: unknown;
   try { body = await request.json(); } catch { return json(400, { error: "The request could not be read." }); }
   const who = request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
-  const reply = await deepCheck(body, who, { key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL });
+  const reply = await deepCheck(body, who, { key: process.env.GROQ_API_KEY, model: process.env.GROQ_MODEL });
   return json(reply.status, reply.body);
 }

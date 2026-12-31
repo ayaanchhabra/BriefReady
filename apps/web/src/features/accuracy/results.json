@@ -4,7 +4,7 @@
   "testParts": 143,
   "data": "synthetic",
   "classifierOn": false,
-  "llm": "Not measured. Add GEMINI_API_KEY to .env and run this again.",
+  "llm": "Not measured. Add GROQ_API_KEY to .env and run this again.",
   "rows": [
     {
       "engine": "Our rules",

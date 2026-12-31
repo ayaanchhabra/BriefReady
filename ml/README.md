@@ -11,7 +11,7 @@ pnpm --filter ml evaluate   # measures on test.txt and writes the numbers the /a
 
 The classifier is logistic regression over words, word pairs and pieces of 3 and 4 letters. It only looks at words that no rule understood. `evaluate` puts it into the website and extension only when it improves Confirmed or Unclear, harms neither, and keeps Confirmed as trustworthy as before.
 
-To measure Deep Check too, put `GEMINI_API_KEY` in `.env` and run `evaluate` again. It takes about three minutes, because the free plan allows only a few requests a minute.
+To measure Deep Check too, put `GROQ_API_KEY` in `.env` and run `evaluate` again. It can take up to 30 minutes, because the free plan allows only a small amount of text each minute.
 
 ## Adding real messages
 
