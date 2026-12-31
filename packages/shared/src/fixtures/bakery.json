@@ -1,0 +1,237 @@
+{
+  "projectType": "website",
+  "mode": "sample",
+  "requirements": [
+    {
+      "id": "m1:deliverable:website",
+      "title": "Bakery website",
+      "category": "deliverable",
+      "status": "confirmed",
+      "description": "Bakery website",
+      "quote": "website for my bakery",
+      "messageId": "m1",
+      "start": 14,
+      "end": 35,
+      "clarificationQuestion": null,
+      "priority": "important",
+      "relatedIds": [],
+      "detectedBy": "rules",
+      "needsReview": false
+    },
+    {
+      "id": "m1:design:modern",
+      "title": "Modern design",
+      "category": "design",
+      "status": "unclear",
+      "description": "Modern design",
+      "quote": "modern",
+      "messageId": "m1",
+      "start": 7,
+      "end": 13,
+      "clarificationQuestion": "What does modern mean to you?",
+      "priority": "important",
+      "relatedIds": [],
+      "detectedBy": "rules",
+      "needsReview": false
+    },
+    {
+      "id": "m1:page:menu",
+      "title": "Menu page",
+      "category": "page",
+      "status": "confirmed",
+      "description": "Menu page",
+      "quote": "menu page",
+      "messageId": "m1",
+      "start": 54,
+      "end": 63,
+      "clarificationQuestion": null,
+      "priority": "important",
+      "relatedIds": [],
+      "detectedBy": "rules",
+      "needsReview": false
+    },
+    {
+      "id": "m1:feature:contact-form",
+      "title": "Contact form",
+      "category": "feature",
+      "status": "confirmed",
+      "description": "Contact form",
+      "quote": "contact form",
+      "messageId": "m1",
+      "start": 70,
+      "end": 82,
+      "clarificationQuestion": "Which fields should the form have?",
+      "priority": "important",
+      "relatedIds": [],
+      "detectedBy": "rules",
+      "needsReview": false
+    },
+    {
+      "id": "m1:responsibility:photos",
+      "title": "Client sends photos",
+      "category": "responsibility",
+      "status": "confirmed",
+      "description": "Client sends photos",
+      "quote": "I'll send the photos",
+      "messageId": "m1",
+      "start": 84,
+      "end": 104,
+      "clarificationQuestion": null,
+      "priority": "important",
+      "relatedIds": [],
+      "detectedBy": "rules",
+      "needsReview": false
+    },
+    {
+      "id": "m1:deadline:asap",
+      "title": "Deadline",
+      "category": "deadline",
+      "status": "unclear",
+      "description": "Deadline",
+      "quote": "ASAP",
+      "messageId": "m1",
+      "start": 114,
+      "end": 118,
+      "clarificationQuestion": "What exact delivery date?",
+      "priority": "dealbreaker",
+      "relatedIds": [],
+      "detectedBy": "rules",
+      "needsReview": false
+    },
+    {
+      "id": "website.page_count",
+      "title": "Total page count",
+      "category": "page",
+      "status": "missing",
+      "description": "Total page count",
+      "quote": null,
+      "messageId": null,
+      "start": null,
+      "end": null,
+      "clarificationQuestion": "How many pages in total?",
+      "priority": "dealbreaker",
+      "relatedIds": [],
+      "detectedBy": "rules",
+      "needsReview": false
+    },
+    {
+      "id": "website.content",
+      "title": "Page text",
+      "category": "content",
+      "status": "missing",
+      "description": "Page text",
+      "quote": null,
+      "messageId": null,
+      "start": null,
+      "end": null,
+      "clarificationQuestion": "Who provides the text?",
+      "priority": "dealbreaker",
+      "relatedIds": [],
+      "detectedBy": "rules",
+      "needsReview": false
+    },
+    {
+      "id": "website.hosting",
+      "title": "Domain and hosting",
+      "category": "responsibility",
+      "status": "missing",
+      "description": "Domain and hosting",
+      "quote": null,
+      "messageId": null,
+      "start": null,
+      "end": null,
+      "clarificationQuestion": "Who handles domain and hosting?",
+      "priority": "important",
+      "relatedIds": [],
+      "detectedBy": "rules",
+      "needsReview": false
+    }
+  ],
+  "ambiguities": [
+    {
+      "requirementId": "m1:design:modern",
+      "phrase": "modern",
+      "reason": "Style preferences differ.",
+      "interpretations": [
+        "Minimal layout",
+        "Bold colours and animation"
+      ],
+      "consequences": [
+        "Design rework"
+      ],
+      "relatedDecisions": [
+        "Colours",
+        "Typography"
+      ],
+      "questions": [
+        "What does modern mean to you?"
+      ]
+    },
+    {
+      "requirementId": "m1:deadline:asap",
+      "phrase": "ASAP",
+      "reason": "No date is given.",
+      "interpretations": [
+        "Within days",
+        "Within a few weeks"
+      ],
+      "consequences": [
+        "Missed expectations"
+      ],
+      "relatedDecisions": [
+        "Launch scope"
+      ],
+      "questions": [
+        "What exact delivery date?"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q:m1:design:modern",
+      "requirementId": "m1:design:modern",
+      "text": "What does modern mean to you?",
+      "type": "text",
+      "priority": "important",
+      "order": 1,
+      "state": "open"
+    },
+    {
+      "id": "q:m1:deadline:asap",
+      "requirementId": "m1:deadline:asap",
+      "text": "What exact delivery date?",
+      "type": "date",
+      "priority": "dealbreaker",
+      "order": 2,
+      "state": "open"
+    },
+    {
+      "id": "q:website.page_count",
+      "requirementId": "website.page_count",
+      "text": "How many pages in total?",
+      "type": "text",
+      "priority": "dealbreaker",
+      "order": 3,
+      "state": "open"
+    },
+    {
+      "id": "q:website.content",
+      "requirementId": "website.content",
+      "text": "Who provides the text?",
+      "type": "text",
+      "priority": "dealbreaker",
+      "order": 4,
+      "state": "open"
+    },
+    {
+      "id": "q:website.hosting",
+      "requirementId": "website.hosting",
+      "text": "Who handles domain and hosting?",
+      "type": "text",
+      "priority": "important",
+      "order": 5,
+      "state": "open"
+    }
+  ],
+  "contradictions": []
+}
