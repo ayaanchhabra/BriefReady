@@ -1,3 +1,5 @@
+import { SITES } from "./site";
+
 const MENU_ID = "briefready-check";
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -16,19 +18,13 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   let text = (info.selectionText ?? "").replace(/\r\n?/g, "\n").trim();
   try {
     const [{ result }] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: () => {
-        const sel = window.getSelection();
-        if (!sel || sel.rangeCount === 0) return "";
-        const range = sel.getRangeAt(0);
-        const el = document.createElement("div");
-        el.appendChild(range.cloneContents());
-        return el.innerText;
-      },
+      target: { tabId: tab.id, ...(info.frameId ? { frameIds: [info.frameId] } : {}) },
+      // Reads the selection as Chrome shows it, so line breaks stay.
+      func: () => window.getSelection()?.toString() ?? "",
     });
-    if (typeof result === "string" && result.trim()) text = result;
+    if (typeof result === "string" && result.trim()) text = result.replace(/\r\n?/g, "\n").trim();
   } catch {
-    // Restricted page: fall back to context-menu text.
+    // Restricted page: keep the text from the menu click.
   }
   await chrome.storage.session.set({ pendingText: text, pendingError: text ? null : "no-selection" });
   chrome.runtime.sendMessage({ type: "BRIEFREADY_SELECTION", text }).catch(() => undefined);
@@ -44,9 +40,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
-  const origin = sender.origin ?? "";
-  const allowed = origin === "http://localhost:5173" || origin === "http://127.0.0.1:5173";
-  if (!allowed) {
+  if (!SITES.includes(sender.origin ?? "")) {
     sendResponse({ error: "origin" });
     return false;
   }
@@ -55,9 +49,10 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     return false;
   }
   const key = `xfer:${message.id}`;
-  chrome.storage.session.get(key).then((data) => {
+  chrome.storage.session.get(key).then(async (data) => {
     const text = data[key];
-    chrome.storage.session.remove(key);
+    // Delete first, so the same ID never works twice.
+    await chrome.storage.session.remove(key);
     sendResponse({ text: typeof text === "string" ? text : null });
   });
   return true;

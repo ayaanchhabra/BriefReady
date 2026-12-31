@@ -10,7 +10,7 @@ const TYPES = Object.entries(PROJECT_TYPE_LABELS) as [ProjectType, string][];
 
 export function LandingPage() {
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [text, setText] = useState("");
   const [projectType, setProjectType] = useState<ProjectType | "auto">("auto");
   const [sampleId, setSampleId] = useState<string | undefined>();
@@ -37,11 +37,13 @@ export function LandingPage() {
       if (res?.text) {
         setText(res.text);
         setExtNotice("Message imported from the extension. It is not stored in the URL.");
+        // The ID works only once, so a page reload must not ask for it again.
+        setParams({}, { replace: true });
       } else {
         setExtNotice("Transfer failed. Copy the message from the extension side panel and paste it here.");
       }
     });
-  }, [params]);
+  }, [params, setParams]);
 
   function applySample(id: string) {
     const sample = SAMPLE_REQUESTS.find((s) => s.id === id);

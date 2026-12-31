@@ -1,6 +1,8 @@
+import { SITE } from "./site";
 import { findVagueMatches, previewAnalyze, type AnalysisResult } from "@briefready/shared";
 
-const SITE = "http://localhost:5173";
+/** Longer messages are still handed over in full. Only this panel stops here. */
+const LIMIT = 20000;
 const source = document.getElementById("source") as HTMLTextAreaElement;
 const statusEl = document.getElementById("status") as HTMLElement;
 const itemsEl = document.getElementById("items") as HTMLElement;
@@ -12,6 +14,15 @@ function banner(text: string, error = false) {
   statusEl.hidden = !text;
   statusEl.textContent = text;
   statusEl.classList.toggle("error", error);
+}
+
+async function copy(text: string, done: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    banner(done);
+  } catch {
+    banner("Copy failed. Select the text and copy it yourself.", true);
+  }
 }
 
 function renderPlainPreview(text: string) {
@@ -38,7 +49,9 @@ function run(text: string) {
     renderPlainPreview("");
     return;
   }
-  banner("Quick Check finished. Deep Check is only on the website.");
+  const whole = text;
+  text = text.slice(0, LIMIT);
+  banner(whole.length > LIMIT ? `This message is very long. Only the first ${LIMIT.toLocaleString("en-US")} characters are checked here. Open the full brief to check all of it.` : "Quick Check finished. Deep Check is only on the website.");
   const messages = [{ id: "msg-original", kind: "original" as const, order: 0, text, createdAt: new Date().toISOString() }];
   const result: AnalysisResult = previewAnalyze(messages, { mode: "quick" });
   const confirmed = result.requirements.filter((r) => r.status === "confirmed");
@@ -58,7 +71,7 @@ function run(text: string) {
   questionsEl.replaceChildren();
   for (const q of result.questions.slice(0, 5)) {
     const li = document.createElement("li");
-    li.textContent = `[${q.priority}] ${q.text}`;
+    li.textContent = q.text;
     questionsEl.append(li);
   }
 }
@@ -82,18 +95,21 @@ chrome.storage.session.get(["pendingText", "pendingError"]).then((data) => {
 document.getElementById("analyse")!.addEventListener("click", () => run(source.value));
 
 document.getElementById("copy-msg")!.addEventListener("click", async () => {
-  await navigator.clipboard.writeText(source.value);
-  banner("Message copied. If Open full brief fails, paste it on the website.");
+  await copy(source.value, "Message copied. Paste it on the BriefReady website if Open full brief does not work.");
 });
 
 document.getElementById("copy-q")!.addEventListener("click", async () => {
   const lines = [...questionsEl.querySelectorAll("li")].map((li, i) => `${i + 1}. ${li.textContent}`).join("\n");
-  await navigator.clipboard.writeText(lines || "No questions yet.");
-  banner("Questions copied.");
+  if (lines) await copy(lines, "Questions copied.");
+  else banner("There are no questions to copy yet.", true);
 });
 
 document.getElementById("open")!.addEventListener("click", () => {
   const text = source.value;
+  if (!text.trim()) {
+    banner("Paste a client message first.", true);
+    return;
+  }
   chrome.runtime.sendMessage({ type: "BRIEFREADY_STORE", text }, (res) => {
     if (chrome.runtime.lastError || !res?.id) {
       banner("Could not hand off to the website. Copy the message and paste it on BriefReady.", true);

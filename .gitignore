@@ -3,3 +3,4 @@ dist
 .env
 .env.*
 !.env.example
+apps/web/public/briefready-extension.zip
