@@ -11,9 +11,14 @@
   },
   "dependencies": {
     "@briefready/shared": "workspace:*",
+    "@xyflow/react": "^13.1.0",
+    "docx": "^9.22.0",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^1.97.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.8"
+    "react-router-dom": "^7.18.8",
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
