@@ -1,1 +1,18 @@
 @import "tailwindcss";
+@import "./styles/index.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Gives Tailwind the names used by the design system in styles/index.css. */
+@theme inline {
+  --color-ink: var(--ink);
+  --color-paper: var(--paper);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-confirmed: var(--confirmed);
+  --color-unclear: var(--unclear);
+  --color-missing: var(--missing);
+  --font-display: Georgia, "Times New Roman", serif;
+  --shadow-lift: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 20px rgb(0 0 0 / 0.06);
+}
