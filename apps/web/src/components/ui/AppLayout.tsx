@@ -6,6 +6,7 @@ const links = [
   { to: "/analysis", label: "Analysis" },
   { to: "/build", label: "Literal Build" },
   { to: "/expectations", label: "Expectations" },
+  { to: "/checkin", label: "Check-in" },
   { to: "/disputes", label: "Disputes" },
   { to: "/brief", label: "Brief" },
   { to: "/scope", label: "Scope" },

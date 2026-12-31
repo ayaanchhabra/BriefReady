@@ -18,7 +18,7 @@ export function questionsFor(requirements: Requirement[]): Question[] {
     .sort((a, b) => RANK[a.priority] - RANK[b.priority])
     .map((r, order) => {
       const text = r.clarificationQuestion!;
-      const { type, options } = answerType(text) ?? byQuestion.get(text) ?? { type: "text" as const, options: undefined };
+      const { type, options } = answerType(text) ?? byQuestion.get(text) ?? { type: r.needsReview && r.quote ? "yes_no" as const : "text" as const, options: undefined };
       return { id: "q:" + r.id, requirementId: r.id, text, type, ...(options ? { options } : {}), priority: r.priority, order, state: "open" };
     });
 }
