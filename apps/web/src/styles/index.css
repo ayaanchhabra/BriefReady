@@ -1,0 +1,66 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ink: #1a1814;
+  --paper: #f6f3ee;
+  --muted: #6b655c;
+  --line: #e4ddd3;
+  --accent: #c45c26;
+  --confirmed: #1f7a4d;
+  --unclear: #c4841d;
+  --missing: #6b6b6b;
+  --card: #fffdf9;
+  --danger: #b42318;
+}
+
+.dark {
+  --ink: #f3efe7;
+  --paper: #141311;
+  --muted: #b4ada2;
+  --line: #2c2a26;
+  --accent: #e07a45;
+  --confirmed: #4caf7a;
+  --unclear: #e0a84a;
+  --missing: #9a9a9a;
+  --card: #1c1b18;
+  --danger: #f97066;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+
+.vague-mark {
+  text-decoration: underline;
+  text-decoration-color: var(--unclear);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  background: color-mix(in srgb, var(--unclear) 16%, transparent);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.evidence-mark {
+  background: color-mix(in srgb, var(--confirmed) 22%, transparent);
+  border-radius: 2px;
+}
+
+.evidence-mark.is-unclear {
+  background: color-mix(in srgb, var(--unclear) 28%, transparent);
+}
+
+.evidence-mark.is-active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
