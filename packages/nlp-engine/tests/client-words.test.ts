@@ -106,3 +106,34 @@ test("two languages stay together, and Hinglish dates are read", () => {
   expect(items("Need a website. Hindi and English both.", "confirmed")).toContain("constraint: Hindi and English both");
   expect(of("Website chahiye, agle mahine tak chahiye", "deadline")).toMatchObject([{ quote: "agle mahine tak", status: "confirmed" }]);
 });
+
+test("what the client earned or sold is not the budget", () => {
+  for (const text of ["We sold 500 cakes last year for 2 lakh.", "Our revenue is 5 lakh a month.", "We earn 50k per month.", "Our turnover was Rs 20 lakh."]) expect(of("Need a website. " + text, "budget")).toEqual([]);
+  expect(of("We sold cakes for 2 lakh and my budget is 50k.", "budget")).toMatchObject([{ quote: "budget is 50k" }]);
+});
+test.each([["budget 2L", "budget 2L"], ["Budget ₹2L max", "Budget ₹2L"], ["Can I get a website in 10k?", "10k"], ["Need a logo for 5k", "5k"]])("%s is a budget", (text, quote) => {
+  expect(of(text, "budget")).toMatchObject([{ status: "confirmed", quote }]);
+});
+test("2L and 2 lakh are the same, and counts are still not money", () => {
+  expect(run("Budget 2L. Budget is 2 lakh.").contradictions).toEqual([]);
+  expect(of("Need an app for 10k users.", "budget")).toEqual([]);
+});
+test("a range before the word budget is read", () => { expect(of("30k-40k budget, half now half later", "budget")).toMatchObject([{ status: "unclear", quote: "30k-40k budget" }]); });
+test.each([["Wait, no: 8 pages not 5 pages.", "8 pages"], ["Website with 8 pages, not 5.", "8 pages"], ["Nahi nahi, 5 pages chahiye, 3 nahi.", "5 pages"]])("%s keeps the right number", (text, quote) => {
+  expect(of(text, "page_count")).toMatchObject([{ status: "confirmed", quote }]);
+  expect(items(text).filter((i) => i.startsWith("exclusion"))).toEqual([]);
+});
+test("no hurry leaves the date open", () => {
+  const r = run("Need a website. The website is not urgent.");
+  expect(r.requirements.filter((x) => x.category === "exclusion")).toEqual([]);
+  expect(r.requirements.find((x) => x.category === "deadline")).toMatchObject({ status: "unclear", clarificationQuestion: "What exact delivery date do you need?" });
+});
+test("no hurry next to a real date changes nothing", () => { expect(of("Not urgent but need a website by 20 March.", "deadline")).toMatchObject([{ quote: "20 March", status: "confirmed" }]); });
+test("smaller gaps", () => {
+  expect(of("Need a site with a login.", "deliverable").map((r) => r.quote)).toEqual(["site"]);
+  expect(items("Need a website. Cash on delivery also.", "confirmed")).toContain("feature: Cash on delivery");
+  expect(of("I need it by 31/02/2027", "deadline")).toMatchObject([{ status: "unclear", quote: "31/02/2027" }]);
+  expect(items("Need a website. We have a logo. Hosting we already have.", "confirmed")).toEqual(expect.arrayContaining(["client_responsibility: We have a logo", "client_responsibility: Hosting we already have"]));
+  expect(items("Need a website. Use blue and white.", "confirmed")).toContain("design: blue and white");
+  expect(items("Need a website, login but not for guests.").length && run("Need a website, login but not for guests.").projectType).toBe("website");
+});

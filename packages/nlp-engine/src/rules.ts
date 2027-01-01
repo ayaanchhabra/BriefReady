@@ -12,10 +12,10 @@ const re = (source: string) => new RegExp("(?<![\\p{L}\\p{N}])(?:" + source + ")
 const DUTY_VERB = "(?:send|share|provide|give|write|handle|upload|supply|arrange|buy|manage|maintain|prepare|take care of|pay for|host|bring|invite|record|select|choose|hire|enter|update|check|pick)";
 const CLIENT_DUTY = re("(?:i|we)(?:['\u2019]ll| will| shall| can|['\u2019]m going to) (?:also )?" + DUTY_VERB + "|(?:i|we) (?:already |will )?(?:provide|bring|pay for|own|handle|supply)|(?:my|our) \\p{L}+(?: \\p{L}+)? will " + DUTY_VERB + "|is on (?:us|me)|(?:de |bhej )?(?:dunga|dungi|denge)|bhej denge");
 const FREELANCER_DUTY = re("you(?:['\u2019]ll| will| should| must| need to| have to)? (?:also )?" + DUTY_VERB + "|please " + DUTY_VERB + "|(?:aap|tum)(?: \\p{L}+){1,4} (?:karoge|karna|doge|dena)");
-const NUM = "\\d+(?:,\\d+)*(?:\\.\\d+)?", BIG = "(?:k|thousand|hazaa?r|lakhs?|lacs?|crores?|cr|million|mn|billion|bn|m)";
+const NUM = "\\d+(?:,\\d+)*(?:\\.\\d+)?", BIG = "(?:k|l|thousand|hazaa?r|lakhs?|lacs?|crores?|cr|million|mn|billion|bn|m)";
 /** "5 lakh followers" counts people or things. It is not money. */
 const COUNTED = "(?! (?:\\p{L}+ )?(?:people|log|users|citizens|families|customers|patients|students|farmers|units|litres|trees|homes|voters|followers|subscribers|visitors|views|members|downloads|orders|products|items|words|copies|km|steps))";
-const BUDGET = re("(?:budget[^,.\\n]{0,20}?)?(?:(?:\u20B9|\\$|\u20AC|\u00A3|rs\\.?|inr|usd|eur|gbp|aed)\\s?" + NUM + "(?:\\s?" + BIG + ")?|" + NUM + "k?\\s?(?:" + BIG + " )?(?:rupees|rs|inr|dollars|usd|euros?)|" + NUM + "\\s?(?:thousand|hazaa?r|lakhs?|lacs?|crores?|cr)" + COUNTED + ")|budget[^,.\\n\\d]{0,25}" + NUM + "(?:\\s?" + BIG + ")?|(?:spend|pay|limit is|not more than|not exceed|cost more than|set aside)(?: up to| around| about)? (?:\\d+(?:,\\d+)*k|\\d[\\d,]{2,})|\\d+k (?:a|per) (?:month|week|\\p{L}+)|(?:limit is|under|up to) \\d+k|\\d+k max(?:imum)?|max(?:imum)? \\d+k|\\d{3,} per (?:episode|post|article|page|photo|product|piece|video|month|week)");
+const BUDGET = re("(?:budget[^,.\\n]{0,20}?)?(?:(?:\u20B9|\\$|\u20AC|\u00A3|rs\\.?|inr|usd|eur|gbp|aed)\\s?" + NUM + "(?:\\s?" + BIG + ")?|" + NUM + "k?\\s?(?:" + BIG + " )?(?:rupees|rs|inr|dollars|usd|euros?)|" + NUM + "\\s?(?:thousand|hazaa?r|lakhs?|lacs?|crores?|cr)" + COUNTED + ")|budget[^,.\\n\\d]{0,25}" + NUM + "(?:\\s?" + BIG + ")?|(?:spend|pay|limit is|not more than|not exceed|cost more than|set aside)(?: up to| around| about)? (?:\\d+(?:,\\d+)*k|\\d[\\d,]{2,})|\\d+k (?:a|per) (?:month|week|\\p{L}+)|(?:limit is|under|up to) \\d+k|\\d+(?:k|l) max(?:imum)?|" + NUM + "\\s?" + BIG + " budget|(?<=\\b(?:in|for|around|about) )\\d+k" + COUNTED + "|max(?:imum)? \\d+k|\\d{3,} per (?:episode|post|article|page|photo|product|piece|video|month|week)");
 const NOT_HAVING = /\b(?:don['\u2019]?t|do not) have\b|\bnahin? hai\b/i;
 const SMALL_TALK = /\b(?:no|not a) (?:problem|rush|worries|issue|hurry)\b|\b(?:don['\u2019]?t|do not) worry\b|^\s*(?:no|nahi|not)\s*$|\b(?:i am|i['\u2019]m|we are|we['\u2019]re) not\b|\bquick (?:one|question|reply|response|call|note|chat)\b/i;
 const DATE_CUE = /\b(?:by|before|deadline|due|need|needed|launch|live|ready|deliver\w*|finish\w*|complete\w*|within|in|till|until|tak|chah?iye|date)\b/i;
@@ -32,21 +32,27 @@ const MONTH = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
 const DAYS = { jan: 31, feb: 29, mar: 31, apr: 30, may: 31, jun: 30, jul: 31, aug: 31, sep: 30, oct: 31, nov: 30, dec: 31 } as Record<string, number>;
 const WRITTEN_DATE = new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? " + MONTH + "\\b(?:,? 20\\d\\d)?|\\b" + MONTH + " (\\d{1,2})(?:st|nd|rd|th)?\\b(?:,? 20\\d\\d)?", "gi");
 /** Dates that no calendar has, such as 31 February. */
-const impossibleDates = (text: string) => [...text.matchAll(WRITTEN_DATE)].filter((m) => { const day = Number(m[1] ?? m[4]), month = (m[2] ?? m[3]).toLowerCase(); return day < 1 || day > DAYS[month]; }).map((m) => ({ quote: m[0], index: m.index }));
+const numericDates = (text: string) => [...text.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](?:20)?\d\d\b/g)].filter((m) => { const a = Number(m[1]), b = Number(m[2]), days = Object.values(DAYS); return !(b >= 1 && b <= 12 && a >= 1 && a <= days[b - 1]) && !(a >= 1 && a <= 12 && b >= 1 && b <= days[a - 1]); }).map((m) => ({ quote: m[0], index: m.index }));
+const impossibleDates = (text: string) => [...numericDates(text), ...[...text.matchAll(WRITTEN_DATE)].filter((m) => { const day = Number(m[1] ?? m[4]), month = (m[2] ?? m[3]).toLowerCase(); return day < 1 || day > DAYS[month]; }).map((m) => ({ quote: m[0], index: m.index }))];
 /** Somebody else's product is described here. What they have is not what this client asked for. */
 const OTHERS = /\b(?:competitors?|competition|rivals?|other (?:companies|shops|brands|businesses|sites?|websites?|apps?))\b[^.!?\n]*?\b(?:has|have|had|offers?|uses?|provides?|sells?|does|do)\b/i;
 
 /** What somebody else paid, or what an older website cost, is not this client's budget. It ends where the client speaks about the own money. */
 const REST = "(?:(?!\\b(?:but|lekin|par)\\b|\\band (?:my|our|i|we|the|budget)\\b)(?:[^,;!?.\\r\\n]|[.,](?=\\d)))*";
 const KNOWN = "(?:friend|cousin|brother|sister|neighbou?r|uncle|aunt|colleague|relative|competitor)s?(?:['\u2019]s?)?";
+/** What the client's own business earns or sells says nothing about the budget either. */
+const INCOME = re("(?:(?:we|i) (?:have )?(?:sold|sell|earn|earned|make|made)\\b|(?:our|my) (?:\\p{L}+ )?(?:revenue|turnover|sales|income|profits?|salary)\\b)(?=" + REST + "\\d)" + REST);
+/** "8 pages, not 5" corrects a number. It leaves nothing out. */
+const RIGHT_NUMBER = new RegExp("(" + N + "[- ]pages?)(?: chah?iye)?,? (?:and )?(?:not " + N + "(?: pages?)?|" + N + "(?: pages?)? nahin?)$", "iu");
+const NO_HURRY = /\b(?:not|isn['\u2019]?t|nahin?)\b.{0,12}\burgent\b|\burgent nahin?\b/i;
 const OTHER_PRICE = re("(?:(?:(?:my|our|a|his|her|their|one|some) (?:\\p{L}+ )?" + KNOWN + "|(?:another|other|one|some) (?:agency|developer|designer|freelancer|company|vendor|person|guy)|someone|somebody|(?:my|our|the) (?:last|old|previous|earlier|existing|current) \\p{L}+)(?![\\p{L}])" + REST.replace(")*", ")*?") + "\\b(?:costs?|paid|pays|spent|charged|charges|quoted|asked for)\\b|(?:(?:mere|meri|humare|hamare|ek) )?(?:dost|bhai|padosi) (?:ki|ka|ke|ne)\\b)(?=" + REST + "\\d)" + REST);
 /** "It should not be slow" asks for something good. It leaves nothing out. */
 const FLAW = "(?:slow|boring|complicated|complex|confusing|heavy|ugly|dull|old[- ]fashioned|outdated|cluttered|crowded|messy|hard|difficult|laggy|buggy|blurry|generic|too \\p{L}+)";
 const QUALITY = re("(?:not|\\p{L}+n['\u2019]?t)(?: \\p{L}+){0,3}? (?:be|look|feel|seem|sound|get|become|make (?:it|this|the \\p{L}+)|want (?:it|this|a|an|anything))(?: (?:very|so|a|an|at all|look|feel|be))? " + FLAW + "|" + FLAW + " (?:nahin?|na) (?:ho|hona|lage|lagna|dikhe)(?: (?:chah?iye|chah?iye\\.))?");
 const LOOKS_CHEAP = /\b(?:look|feel|seem) (?:very |so |too )?cheap\b/i;
 /** "Our logo is ready but photos are not." */
-const ASSET = "(?:(?:the|our|my|all|all the|all our) )?(?:\\p{L}+ )?(?:logo|photos?|pictures?|images?|videos?|footage|content|text|copy|branding|domain|hosting|menu|brochures?)";
-const HAS_ASSET = re("(?<=^|, )(?:" + ASSET + " (?:is|are) (?:already |all |also )?(?:ready|done|available|finished|with (?:me|us))|(?:we|i) already have " + ASSET + ")(?=$|,)");
+const ASSET = "(?:(?:the|our|my|a|all|all the|all our) )?(?:\\p{L}+ )?(?:logo|photos?|pictures?|images?|videos?|footage|content|text|copy|branding|domain|hosting|menu|brochures?)";
+const HAS_ASSET = re("(?<=^|, )(?:" + ASSET + " (?:is|are) (?:already |all |also )?(?:ready|done|available|finished|with (?:me|us))|(?:we|i) (?:already )?have " + ASSET + "|" + ASSET + " (?:we|i) (?:already )?have)(?=$|,)");
 const NO_ASSET = new RegExp("^" + ASSET + " (?:(?:is|are) not|isn['\u2019]?t|aren['\u2019]?t)(?: yet)?( (?:ready|done|available|finished))?(?: yet)?$", "iu");
 /** One answer each, so a later value in the same message can take back an earlier one. */
 const ONE_VALUE = ["deadline", "budget", "page_count"];
@@ -79,7 +85,8 @@ const FACTS: [string, string | null, RegExp][] = [
   ["page", null, re(PAGE_NAME + " (?:pages?|screens?)|(?!(?:a|an|the|" + N + "|each|every|per|of|this|landing|new|more|web|single|all|other|extra)\\b)[\\p{L}]+ (?:page|screen)")],
   ["frequency", "Posting frequency", re(N + " (?:posts?|reels?) (?:per|a|every) (?:day|week|month)|daily posts?|weekly posts?")],
   ["deliverable", null, re("(?:" + N + " )?(?:websites?|web sites?|(?:portfolio|company|business|personal|new) sites?|landing pages?|mobile apps?|android apps?|ios apps?|web apps?|apps?|logos?|posters?|brochures?|banners?|flyers?|business cards?|videos?|reels?|blog (?:posts?|articles?)|articles?|blogs|product descriptions?|online (?:stores?|shops?|portals?)|e-?commerce (?:site|store|website)|portals?|catalogues?|menu cards?|visiting cards?|pitch decks?|infographics?|podcasts?|(?:packaging|t-?shirt|invitation|menu) designs?|(?:wedding|party) (?:cards?|invites?)|newsletters? templates?)|" + N + " (?:edited )?(?:photos?|images?|posts?|designs?)")],
-  ["feature", null, re("(?:contact|enquiry|inquiry|feedback|order) form|" + PAGE_NAME + " sections?|log ?in|sign ?in|sign ?up|online payments?|upi payments?|payments?|online (?:ordering|orders?|booking)|bookings?|appointments?|(?:shopping )?cart|checkout|search(?: bar)?|(?:live )?chat|(?:photo )?gallery|reviews?|notifications?|newsletter|admin (?:panel|dashboard)|dashboard|google maps?|map|whatsapp button|order tracking|coupons?|wishlist|dark mode|(?:file|photo|image|document|cv|resume) uploads?|pay(?:ing)? (?:by|via|through|with|using) (?:upi|cards?|paytm|gpay|google pay|phonepe|razorpay|net ?banking)|pay online|upi|razorpay|payment gateway|seo|search engine optimi[sz]ation|(?:google |web(?:site)? )?analytics|multi[- ]?lang(?:uage|ual)(?: support)?|multilingual(?: support)?|(?:(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|urdu) )?(?:translations?|versions?)(?= ?$| of)|blog")],
+  ["deliverable", null, re("(?<=\\b(?:need|want|make|build|create|design|develop) (?:me |us )?(?:a|an|my|our) )site(?! (?:visit|map|plan|office|engineer|survey|inspection))")],
+  ["feature", null, re("cash on delivery|(?:contact|enquiry|inquiry|feedback|order) form|" + PAGE_NAME + " sections?|log ?in|sign ?in|sign ?up|online payments?|upi payments?|payments?|online (?:ordering|orders?|booking)|bookings?|appointments?|(?:shopping )?cart|checkout|search(?: bar)?|(?:live )?chat|(?:photo )?gallery|reviews?|notifications?|newsletter|admin (?:panel|dashboard)|dashboard|google maps?|map|whatsapp button|order tracking|coupons?|wishlist|dark mode|(?:file|photo|image|document|cv|resume) uploads?|pay(?:ing)? (?:by|via|through|with|using) (?:upi|cards?|paytm|gpay|google pay|phonepe|razorpay|net ?banking)|pay online|upi|razorpay|payment gateway|seo|search engine optimi[sz]ation|(?:google |web(?:site)? )?analytics|multi[- ]?lang(?:uage|ual)(?: support)?|multilingual(?: support)?|(?:(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|urdu) )?(?:translations?|versions?)(?= ?$| of)|blog")],
   ["platforms", "Platform", re("android|ios|iphone")],
   ["mobile_responsive", "Mobile support", re("(?:work|open|look)s? (?:well |good |properly )?(?:on|in) (?:(?:all|my|the|both) )?(?:phones?|mobiles?|tablets?)")],
   ["length", "Word count", re("\\d[\\d,]* words(?: each)?")],
@@ -92,6 +99,7 @@ const FACTS: [string, string | null, RegExp][] = [
   ["constraint", null, re("(?:in )?(?:both )?(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|urdu)(?:(?:,| and| &| aur| or)+ (?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|urdu))+(?: both| dono)?(?: languages?)?")],
   ["constraint", null, re("wordpress|shopify|wix|woocommerce|react native|flutter|figma|photoshop|in (?:both )?(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|urdu)")],
   ["design", "Colours", re("(?:(?:light|dark|pastel|navy|royal|sky|bright|deep) )?(?:black|white|blue|green|red|yellow|orange|pink|purple|brown|gold|golden|silver|grey|gray|cream|beige|maroon|navy|teal)(?:(?:,| and| &| aur)+ (?:(?:light|dark|pastel|navy|royal|sky|bright|deep) )?(?:black|white|blue|green|red|yellow|orange|pink|purple|brown|gold|golden|silver|grey|gray|cream|beige|maroon|navy|teal))* (?:colou?rs?|theme|palette|colou?r scheme)|(?:pastel|bright|dark|light|earthy|neutral|brand) colou?rs?")],
+  ["design", "Colours", re("(?<=\\b(?:use|only) )(?:black|white|blue|green|red|yellow|orange|pink|purple|brown|gold|silver|gr[ea]y|cream|beige|maroon|navy|teal)(?:(?:,| and| &| aur)+ (?:black|white|blue|green|red|yellow|orange|pink|purple|brown|gold|silver|gr[ea]y|cream|beige|maroon|navy|teal))+")],
   ["content", null, re("photos?|images?|pictures?|testimonials?|captions?|voice ?over|background music")],
 ];
 /** Sizes and times of larger projects. Every unit is its own point, because one project has several. */
@@ -232,6 +240,8 @@ export function extract(message: Message, classifier: Classifier | null = null, 
 
   // "Our competitor has a login" describes somebody else, so ask instead of adding a login.
   const clauses = split(message.text), background: Span[] = [];
+  // Blocked, but not listed as a point: it is background about the business.
+  for (const m of message.text.matchAll(INCOME)) if (new RegExp(BUDGET.source, "iu").test(m[0])) taken.push({ start: m.index, end: m.index + m[0].length });
   const prices = [...message.text.matchAll(OTHER_PRICE)].map((m) => ({ start: m.index, end: m.index + m[0].trimEnd().length, quote: m[0].trimEnd() }));
   for (const b of prices) {
     push({ text: b.quote, start: b.start, end: b.end, kind: "unsure" }, -1, "constraint", b.start, b.quote, { title: "Somebody else's price", question: "Is \u201C" + brief(b.quote) + "\u201D only an example, or is it close to your budget?" });
@@ -259,6 +269,11 @@ export function extract(message: Message, classifier: Classifier | null = null, 
       }
       if (scope.kind === "unsure") { push(scope, index, "constraint", scope.start, text, { title: capital(text) }); continue; }
       if (scope.kind === "excluded") {
+        const right = RIGHT_NUMBER.exec(text);
+        if (right) { push(scope, index, "page_count", scope.start + right.index, right[1], { title: "Page count" }); continue; }
+        // "8 pages, not 5": the number before it stays.
+        if (new RegExp("^not " + N + "(?: pages?)?$", "iu").test(text) && found.some((r) => r.category === "page_count" && r.clause === index)) continue;
+        if (NO_HURRY.test(text)) { if (!datesIn(message.text, message).length) push(scope, index, "deadline", scope.start, text, { unclear: true, question: "What exact delivery date do you need?" }); continue; }
         const open = NO_ASSET.exec(text);
         // "Photos are not" needs the "ready" from the part before it. After "a logo is needed" it is an exclusion.
         if (open && (open[1] || (index > 0 && clauses[index - 1].text.search(HAS_ASSET) >= 0))) {

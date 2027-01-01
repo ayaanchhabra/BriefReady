@@ -1,6 +1,6 @@
 import type { AnalysisResult, Contradiction, Question, Requirement } from '@briefready/shared'
 import type { HistoryEvent, Project } from './types'
-import { repeats, saidAgain } from '@briefready/nlp-engine'
+import { answerType, repeats, saidAgain } from '@briefready/nlp-engine'
 import { guardEvidence, messageLabel } from './evidence'
 import { isSingle, normal } from './topics'
 
@@ -68,6 +68,8 @@ export function reconcile(p: Project, result: AnalysisResult): { project: Projec
 
     const raw = out.get(currentId)!
     const current = effective(raw)
+    // The client answered this directly, so what was written before that answer no longer counts.
+    if (overrides[currentId]?.basis === 'client_answer' && current.status === 'confirmed' && order(r) <= overrides[currentId].afterOrder) continue
     if (raw.messageId === r.messageId) { out.set(r.id, r); continue } // same message: the engine reports these conflicts
     if (current.status !== 'confirmed') {
       // A newer statement replaces an answer that settled nothing, such as "no, that is not the date".
@@ -80,7 +82,7 @@ export function reconcile(p: Project, result: AnalysisResult): { project: Projec
     }
     const settledAt = overrides[currentId]?.afterOrder ?? order(raw)
     if (order(r) <= settledAt || normal(r.quote) === normal(current.quote)) continue
-    if (r.status !== 'confirmed') { out.set(r.id, { ...r, needsReview: true }); continue }
+    if (r.status !== 'confirmed') { if (![...out.values()].some(x => x.category === r.category && normal(x.quote) === normal(r.quote))) out.set(r.id, { ...r, needsReview: true }); continue }
 
     const id = `later:${currentId}:${r.id}`
     const old = p.contradictions.find(c => c.id === id)
@@ -106,7 +108,10 @@ export function reconcile(p: Project, result: AnalysisResult): { project: Projec
 
   const requirements = [...out.values()].map(effective)
   const byId = new Map(requirements.map(r => [r.id, r]))
-  for (const c of result.contradictions) contradictions.push(p.contradictions.find(x => x.id === c.id) ?? c)
+  // Both sides must still count. A point that was removed, or a later statement that is already shown as a conflict, is not reported twice.
+  const at = (list: Requirement[], e: Contradiction['evidenceA']) => list.flatMap(r => [r, ...(r.also ?? [])]).some(x => x.messageId === e.messageId && x.start! < e.end && x.end! > e.start)
+  const counts = (e: Contradiction['evidenceA']) => at(requirements, e) || !at(found, e)
+  for (const c of result.contradictions) if (counts(c.evidenceA) && counts(c.evidenceB)) contradictions.push(p.contradictions.find(x => x.id === c.id) ?? c)
   for (const c of p.contradictions) if (c.state === 'resolved' && !contradictions.some(x => x.id === c.id)) contradictions.push(c)
 
   function resolved(r: Requirement, id: string): Note {
@@ -120,6 +125,8 @@ export function reconcile(p: Project, result: AnalysisResult): { project: Projec
   return { project, notes }
 }
 
+/** A date is asked with a calendar and a choice with its options, also when the question was made here. */
+const answerKind = (text: string) => { const a = answerType(text); return a ? { type: a.type, ...(a.options ? { options: a.options } : {}) } : {} }
 /** Keeps the user's wording, order and answers; never re-asks something already settled. */
 export function syncQuestions(p: Project, fresh: Question[], requirements: Requirement[]): Question[] {
   const byId = new Map(requirements.map(r => [r.id, r]))
@@ -128,7 +135,7 @@ export function syncQuestions(p: Project, fresh: Question[], requirements: Requi
   for (const r of requirements) {
     if (r.status === 'confirmed' || !r.clarificationQuestion) continue
     if ([...list.values()].some(q => q.requirementId === r.id || (q.state === 'open' && normal(q.text) === normal(r.clarificationQuestion)))) continue
-    list.set(`q:${r.id}`, { id: `q:${r.id}`, requirementId: r.id, text: r.clarificationQuestion, type: 'text', priority: r.priority, order: list.size, state: 'open' })
+    list.set(`q:${r.id}`, { id: `q:${r.id}`, requirementId: r.id, text: r.clarificationQuestion, type: 'text', ...answerKind(r.clarificationQuestion), priority: r.priority, order: list.size, state: 'open' })
   }
   return [...list.values()].flatMap(q => {
     const extra = q.id.startsWith('dep:') || q.id.startsWith('own:')

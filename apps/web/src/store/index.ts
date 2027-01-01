@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware'
-import { merge, type DeepResult } from '@briefready/nlp-engine'
-import { ourPart, withOurWords } from './logic/ourWords'
+import { merge, repeats, type DeepResult } from '@briefready/nlp-engine'
+import { answersIn, ourPart, withOurWords } from './logic/ourWords'
 import type { ChecklistItem, Decision, HistoryEntry, Message, ProjectType, Question, Requirement, ScopeChange } from '@briefready/shared'
 import type { Analyze, HistoryEvent, NodeState, Party, Project, SectionKey } from './logic/types'
 import { reconcile, syncQuestions } from './logic/reconcile'
@@ -54,13 +54,32 @@ const addMessage = (p: Project, kind: Message['kind'], text: string, ours?: stri
   const m: Message = { id: uid('msg'), kind, order: lastOrder(p) + 1, text, createdAt: now(), ...(ours ? { ours } : {}) }
   return [{ ...p, messages: [...p.messages, m] }, m]
 }
+/** A removed point cannot disagree with anything any more. */
+const endConflicts = (p: Project, id: string): Project => {
+  const r = p.requirements.find(x => x.id === id)
+  return !r ? p : { ...p, contradictions: p.contradictions.map(c => (c.state === 'open' && (c.id.startsWith(`later:${id}:`) || (r.messageId && [c.evidenceA, c.evidenceB].some(e => e.messageId === r.messageId && r.start! < e.end && r.end! > e.start))) ? { ...c, state: 'resolved' as const } : c)) }
+}
+/** Moves every quote to where its words are now. A quote whose words are gone is flagged. */
+const refit = (p: Project, only?: string): Project => {
+  const stale = new Set(p.staleIds), overrides = { ...p.overrides }
+  const requirements = p.requirements.map(r => {
+    if (!r.messageId || (only && r.messageId !== only) || evidenceHolds(r, p.messages)) return r
+    const moved = relocate(r, p.messages.find(m => m.id === r.messageId)?.text ?? '')
+    const place = moved ? { start: moved.start, end: moved.end } : null
+    if (place) { if (overrides[r.id]?.patch.quote) overrides[r.id] = { ...overrides[r.id], patch: { ...overrides[r.id].patch, ...place } }; return { ...r, ...place } }
+    if (overrides[r.id]?.basis === 'approved') return r
+    stale.add(r.id); delete overrides[r.id]
+    return { ...r, status: 'unclear' as const, needsReview: true, quote: null, messageId: null, start: null, end: null }
+  })
+  return { ...p, requirements, overrides, staleIds: [...stale] }
+}
 /** A direct answer about the date, the budget or the number of pages replaces every other value that was found, and ends their contradictions. */
 const dropOlder = (p: Project, r: Requirement): Project => {
   if (!['deadline', 'budget', 'page_count'].includes(r.category)) return p
   const same = p.requirements.filter(x => x.category === r.category && x.quote !== null)
   const touched = (e: { messageId: string; start: number; end: number }) => same.some(x => x.messageId === e.messageId && x.start! < e.end && x.end! > e.start)
   const older = same.filter(x => x.id !== r.id).map(x => x.id)
-  return { ...p, requirements: p.requirements.filter(x => !older.includes(x.id)), removedIds: [...p.removedIds, ...older], contradictions: p.contradictions.map(c => (c.state === 'open' && touched(c.evidenceA) && touched(c.evidenceB) ? { ...c, state: 'resolved' as const } : c)) }
+  return { ...p, requirements: p.requirements.filter(x => !older.includes(x.id)), removedIds: [...p.removedIds, ...older], contradictions: p.contradictions.map(c => (c.state === 'open' && (touched(c.evidenceA) || touched(c.evidenceB)) ? { ...c, state: 'resolved' as const } : c)) }
 }
 /** Our own engine always runs. A saved Deep Check is joined to it again each time. */
 const reanalyse = (p: Project) => {
@@ -203,7 +222,7 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       const { [id]: _drop, ...corrections } = p.corrections
       return log(reanalyse({ ...p, corrections }).project, { type: 'corrected', text: `You undid your change to “${p.requirements.find(r => r.id === id)?.title}”`, requirementId: id })
     }),
-    removeRequirement: id => edit(p => log(settle({ ...p, removedIds: [...p.removedIds, id], staleIds: p.staleIds.filter(x => x !== id) }), { type: 'corrected', text: `You removed “${p.requirements.find(r => r.id === id)?.title}”`, requirementId: id })),
+    removeRequirement: id => edit(p => log(settle({ ...endConflicts(p, id), removedIds: [...p.removedIds, id], staleIds: p.staleIds.filter(x => x !== id) }), { type: 'corrected', text: `You removed “${p.requirements.find(r => r.id === id)?.title}”`, requirementId: id })),
     addFromWords: (messageId, start, end) => edit(p => {
       const quote = p.messages.find(m => m.id === messageId)?.text.slice(start, end), id = `picked:${messageId}:${start}`
       if (!quote?.trim() || p.requirements.some(r => r.id === id)) return p
@@ -219,6 +238,7 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
         const { id: _drop, ...patch } = { ...later, needsReview: false }
         const { [target.id]: _old, ...corrections } = next.corrections
         next = patchReq({ ...next, corrections, overrides: { ...next.overrides, [target.id]: { patch, afterOrder: lastOrder(p), basis: 'client_reply' } } }, target.id, patch)
+        next = dropOlder(next, { ...target, ...patch, id: target.id })
       } else if (!target && pageList(p, id)) {
         // "5 pages: home, about, contact". The names are right either way, so only the number is settled here.
         const { count, names, list, wanted } = pageList(p, id)!
@@ -240,14 +260,24 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       return log(settle(next), { type: 'resolved', text: `You settled a contradiction${target ? ` about “${target.title}”` : ''}. The ${choose} statement was used.`, requirementId: target?.id })
     }),
 
-    addReply: text => edit(p => {
+    addReply: text => {
+      // The reply text from a check-in repeats our questions. Its answers go to those questions, and only the rest is a new message.
+      const { answers, rest } = answersIn(text, get().project?.questions ?? [])
+      const given = answers.filter(({ q, answer }) => usable(q, answer.replace(/^Something else: /, '')))
+      if (given.length) {
+        get().importClientAnswers(given.map(({ q, answer }) => ({ questionId: q.id, answer })))
+        if (rest) get().addReply(rest)
+        return
+      }
+      edit(p => {
       if (!text.trim()) return p
-      const [added, m] = addMessage(p, 'reply', text)
+      const [added, m] = addMessage(p, 'reply', text, answers.length ? answers.map(a => a.part) : undefined)
       const { project, notes } = reanalyse(added)
       const next = log(project, { type: 'reply', text: `${messageLabel(m.id, added.messages)} logged`, messageId: m.id }, ...notes)
       const settled = notes.filter(n => n.type === 'resolved')
       return settled.length ? withVersion(next, `${messageLabel(m.id, added.messages)}: ${settled.length} point${settled.length > 1 ? 's' : ''} settled`) : next
-    }),
+      })
+    },
     importClientAnswers: answers => edit(p => {
       const given = answers.flatMap(a => { const q = p.questions.find(x => x.id === a.questionId), answer = a.answer.trim().replace(/^Something else: /, ''); return q && usable(q, answer) ? [{ q, answer }] : [] })
       if (!given.length) return p
@@ -288,20 +318,9 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       const m = p.messages.find(x => x.id === messageId)
       if (!m || !text.trim() || m.text === text) return p
       const messages = p.messages.map(x => (x.id === messageId ? { ...x, text } : x))
-      const stale = new Set(p.staleIds)
-      const overrides = { ...p.overrides }
-      const requirements = p.requirements.map(r => {
-        if (r.messageId !== messageId || evidenceHolds(r, messages)) return r
-        const moved = relocate(r, text)
-        const place = moved ? { start: moved.start, end: moved.end } : null
-        if (place) { if (overrides[r.id]?.patch.quote) overrides[r.id] = { ...overrides[r.id], patch: { ...overrides[r.id].patch, ...place } }; return { ...r, ...place } }
-        if (overrides[r.id]?.basis === 'approved') return r
-        stale.add(r.id); delete overrides[r.id]
-        return { ...r, status: 'unclear' as const, needsReview: true, quote: null, messageId: null, start: null, end: null }
-      })
-      const flagged: Project = { ...p, messages, requirements, overrides, staleIds: [...stale], sourceEdits: [...p.sourceEdits, { messageId, previousText: m.text, at: now() }] }
+      const flagged: Project = { ...refit({ ...p, messages }, messageId), sourceEdits: [...p.sourceEdits, { messageId, previousText: m.text, at: now() }] }
       const { project, notes } = m.kind === 'change_request' ? { project: settle(flagged), notes: [] } : reanalyse(flagged)
-      const n = stale.size - p.staleIds.length
+      const n = flagged.staleIds.length - p.staleIds.length
       return log(project, { type: 'source_edit', text: `${messageLabel(messageId, messages)} was edited. ${n ? `${n} item${n > 1 ? 's need' : ' needs'} checking.` : 'No quoted wording was lost.'}`, messageId }, ...notes)
     }),
 
@@ -386,12 +405,12 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
         const order = p.messages.find(m => m.id === c.newEvidence.messageId)?.order ?? lastOrder(p)
         if (c.type === 'removed' && o) next = { ...next, removedIds: [...next.removedIds, o], requirements: [...next.requirements, c.requirement] }
         else if (c.type === 'reversed_exclusion' && o) next = { ...next, removedIds: [...next.removedIds, o], requirements: [...next.requirements, c.requirement] }
-        else if ((c.type === 'modified' || (c.type === 'needs_clarification' && o)) && o) {
+        else if (['modified', 'needs_clarification', 'new'].includes(c.type) && o) {
           const { id: _drop, ...patch } = c.requirement
           const { [o]: _old, ...corrections } = next.corrections
           next = patchReq({ ...next, corrections, overrides: { ...next.overrides, [o]: { patch, afterOrder: order, basis: 'scope_change' } } }, o, patch)
-        } else if (c.type !== 'included') next = { ...next, requirements: [...next.requirements, c.requirement] }
-        next = withVersion(settle(next), `Draft: ${c.requirement.title}`)
+        } else if (c.type !== 'included' && !next.requirements.some(r => repeats(r, c.requirement))) next = { ...next, requirements: [...next.requirements, c.requirement] }
+        next = withVersion(settle(refit(next)), `Draft: ${c.requirement.title}`)
       }
       return log(next, { type: 'scope', text: `“${c.requirement.title}” ${{ accepted: 'added to the draft', rejected: 'rejected', discuss: 'marked for discussion', deferred: 'deferred', pending: 'reopened' }[state]}` })
     }),
@@ -412,7 +431,8 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       const has = (c: Project['scopeChanges'][number]) => draft.requirements.some(r => r.messageId === c.newEvidence.messageId && r.start === c.newEvidence.start)
       const scopeChanges = p.scopeChanges.map(c => (has(c) ? { ...c, state: 'accepted' as const } : c.state === 'accepted' ? { ...c, state: 'pending' as const } : c))
       const back = { ...p, ...draft, scopeChanges, archivedMessageIds: p.messages.filter(m => m.kind !== 'change_request' && !messageIds.includes(m.id)).map(m => m.id) }
-      return withVersion(log(back, { type: 'restored', text: `Version ${number} restored as a draft. Every message is still in the history.` }), `Restored from version ${number}`)
+      // The client's text may have been corrected since that version was saved.
+      return withVersion(log(settle(refit(back)), { type: 'restored', text: `Version ${number} restored as a draft. Every message is still in the history.` }), `Restored from version ${number}`)
     }),
   }
 }, { name: NAME, version: 2, storage: createJSONStorage(() => storage),

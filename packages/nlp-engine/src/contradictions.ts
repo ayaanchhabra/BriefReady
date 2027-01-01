@@ -6,7 +6,7 @@ const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "e
 const amount = (s: string) => {
   const digits = /\d[\d,]*(?:\.\d+)?/.exec(s)?.[0].replaceAll(",", "");
   if (!digits) return WORDS.findIndex((w) => new RegExp("\\b" + w + "\\b", "i").test(s));
-  return Number(digits) * (/\d\s?k\b/i.test(s) ? 1000 : /thousand|hazaa?r/i.test(s) ? 1000 : /lakh|lac/i.test(s) ? 1e5 : /crore|\dcr\b|\bcr\b/i.test(s) ? 1e7 : /million|\bmn\b/i.test(s) ? 1e6 : /billion|\bbn\b/i.test(s) ? 1e9 : 1);
+  return Number(digits) * (/\d\s?k\b/i.test(s) ? 1000 : /thousand|hazaa?r/i.test(s) ? 1000 : /lakh|lac|\d\s?l\b/i.test(s) ? 1e5 : /crore|\dcr\b|\bcr\b/i.test(s) ? 1e7 : /million|\bmn\b/i.test(s) ? 1e6 : /billion|\bbn\b/i.test(s) ? 1e9 : 1);
 };
 
 /** Conflicts inside the client's own words. Both quotes are returned and no side is chosen. */

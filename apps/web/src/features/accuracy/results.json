@@ -9,14 +9,14 @@
     {
       "engine": "Our rules",
       "confirmedPrecision": 100,
-      "confirmedRecall": 75.6,
+      "confirmedRecall": 76.1,
       "unclearPrecision": 52.4,
       "unclearRecall": 95.5,
       "rightKind": 92.3,
-      "nothingFound": 13.7,
+      "nothingFound": 13.2,
       "missingFound": 84.4,
       "invented": 2,
-      "averageMs": 8.5
+      "averageMs": 9.2
     },
     {
       "engine": "Our rules + classifier",
@@ -28,7 +28,7 @@
       "nothingFound": 11,
       "missingFound": 84.4,
       "invented": 2,
-      "averageMs": 2.3
+      "averageMs": 2.1
     }
   ]
 }

@@ -74,3 +74,64 @@ test("projects saved before this change learn which words were ours", () => {
   const old = { ...p(), messages: p().messages.map(({ ours: _drop, ...m }) => m) };
   expect(withOurWords(old).messages).toEqual(p().messages);
 });
+
+test("the reply text from a check-in, pasted as a reply, is read as answers", () => {
+  s().startProject("Need a modern website for my bakery.");
+  s().addReply("How many pages in total?\n5\n\nWho writes the text for the pages?\nThe client\n\nWhat exact delivery date do you need?\n2099-03-20\n\nWhich look fits best?\nSomething else: Like a village shop\n\nAlso add a gallery page.");
+  const by = (c: string) => p().requirements.find((r) => r.category === c);
+  expect([by("page_count"), by("content_ownership"), by("deadline"), by("design")].map((r) => [r!.status, r!.quote])).toEqual([["confirmed", "5"], ["confirmed", "The client"], ["confirmed", "2099-03-20"], ["confirmed", "Like a village shop"]]);
+  expect(p().requirements.some((r) => r.quote === "gallery page")).toBe(true);
+  expect(skipped()).toEqual([]);
+  const count = p().requirements.length;
+  s().addReply("How many pages in total?\n5");
+  expect(p().requirements).toHaveLength(count);
+  expect(skipped()).toEqual([]);
+});
+
+test("a date that was answered is not asked again after it was removed", () => {
+  s().startProject("Need a website.");
+  answer(/exact delivery date/i, "2099-05-01");
+  s().removeRequirement(p().requirements.find((r) => r.category === "deadline")!.id);
+  s().addReply("Thanks!");
+  expect(openQuestions(p()).some((q) => q.text.includes("2099"))).toBe(false);
+});
+
+test("an old version restored after a source edit still has true quotes", () => {
+  s().startProject("Hello. Need a website with a login.");
+  s().editMessageSource(p().messages[0].id, "Need a website with a login.");
+  s().restoreVersion(1);
+  const text = p().messages[0].text;
+  for (const r of p().requirements) if (r.quote) expect(text.slice(r.start!, r.end!)).toBe(r.quote);
+  expect(p().requirements.find((r) => r.quote === "website")).toBeDefined();
+  s().editMessageSource(p().messages[0].id, "Need a site with a login.");
+  s().restoreVersion(1);
+  expect(p().requirements.some((r) => r.quote === "website")).toBe(false);
+});
+
+test("removing one side of a contradiction ends it", () => {
+  s().startProject("Need a website with 5 pages. We want 8 pages.");
+  s().removeRequirement(p().requirements.find((r) => r.quote === "8 pages")!.id);
+  expect(p().contradictions.filter((c) => c.state === "open")).toEqual([]);
+  s().addReply("Thanks!");
+  expect(p().contradictions.filter((c) => c.state === "open")).toEqual([]);
+});
+
+test("a decision that was still open is new in a scope change, and accepting it settles it", () => {
+  s().startProject("Need a website with a menu page.");
+  s().agreeScope();
+  s().checkScopeChange("We need 8 pages.");
+  expect(p().scopeChanges[0]).toMatchObject({ type: "new" });
+  s().setScopeChange(p().scopeChanges[0].id, "accepted");
+  expect(p().requirements.filter((r) => r.category === "page_count").map((r) => [r.quote, r.status])).toEqual([["8 pages", "confirmed"]]);
+});
+
+test("a scope change accepted after its text was edited keeps a true quote", () => {
+  s().startProject("Need a website.");
+  s().agreeScope();
+  s().checkScopeChange("Hello. Please add a gallery page.");
+  const m = p().messages[1];
+  s().editMessageSource(m.id, "Please add a gallery page.");
+  s().setScopeChange(p().scopeChanges[0].id, "accepted");
+  const r = p().requirements.find((x) => x.messageId === m.id)!;
+  expect(p().messages[1].text.slice(r.start!, r.end!)).toBe("gallery page");
+});
