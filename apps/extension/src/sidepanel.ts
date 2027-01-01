@@ -1,5 +1,5 @@
 import { SITE } from "./site";
-import { findVagueMatches, previewAnalyze, type AnalysisResult } from "@briefready/shared";
+import { findVagueMatches, otherScript, previewAnalyze, unread, type AnalysisResult } from "@briefready/shared";
 
 /** Longer messages are still handed over in full. Only this panel stops here. */
 const LIMIT = 20000;
@@ -65,7 +65,15 @@ function run(text: string) {
     const li = document.createElement("li");
     li.className = "item";
     const quote = req.quote ? `Source: “${req.quote}”` : "To be confirmed";
-    li.textContent = `${req.status}: ${req.title}. ${quote}`;
+    li.textContent = `${req.status === "confirmed" && req.category === "exclusion" ? "left out" : req.status}: ${req.title}. ${quote}`;
+    itemsEl.append(li);
+  }
+  const skipped = unread(messages, result.requirements).map((u) => `“${u.quote}”`);
+  const notes = [...(otherScript(text) ? ["Part of this message is in a script we cannot read, such as Hindi."] : []), ...(skipped.length ? [`Not understood: ${skipped.join(", ")}`] : [])];
+  for (const note of notes) {
+    const li = document.createElement("li");
+    li.className = "item";
+    li.textContent = note;
     itemsEl.append(li);
   }
   questionsEl.replaceChildren();
@@ -93,6 +101,15 @@ chrome.storage.session.get(["pendingText", "pendingError"]).then((data) => {
 });
 
 document.getElementById("analyse")!.addEventListener("click", () => run(source.value));
+
+// Results of the old text would be wrong for the new one.
+source.addEventListener("input", () => {
+  itemsEl.replaceChildren();
+  questionsEl.replaceChildren();
+  countsEl.hidden = true;
+  renderPlainPreview("");
+  banner("The text changed. Run Quick Check again.");
+});
 
 document.getElementById("copy-msg")!.addEventListener("click", async () => {
   await copy(source.value, "Message copied. Paste it on the BriefReady website if Open full brief does not work.");

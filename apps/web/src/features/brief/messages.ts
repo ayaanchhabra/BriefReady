@@ -7,6 +7,9 @@ export const TONES = { whatsapp: 'WhatsApp Short', email: 'Professional Email', 
 export type Purpose = keyof typeof PURPOSES
 export type Tone = keyof typeof TONES
 
+/** Nothing is on hold when the work is handed over or when the agreed points are only repeated. */
+const PAUSES = new Set<Purpose>(['clarify', 'scope', 'approval', 'deadline', 'extra'])
+
 const change = (c: AcceptedChange) => ({
   included: `“${c.newEvidence.quote}” looks like part of what we agreed.`, new: `“${c.newEvidence.quote}” is new, so it is not in the agreed scope.`,
   modified: `“${c.newEvidence.quote}” changes something we already agreed.`, removed: `You asked to take something out: “${c.newEvidence.quote}”.`,
@@ -35,6 +38,6 @@ export function draftMessage(p: Project, purpose: Purpose, tone: Tone): string {
   }[purpose] as [string, string, string, string]
 
   const open = { whatsapp: 'Hi!', email: 'Hello [client name],', friendly: 'Hi [client name], hope you’re doing well!', firm: 'Hello [client name],' }[tone]
-  const close = { whatsapp: '', email: 'Kind regards,\n[your name]', friendly: 'Thanks so much!\n[your name]', firm: 'I will pause this part until I hear from you.\n\n[your name]' }[tone]
+  const close = { whatsapp: '', email: 'Kind regards,\n[your name]', friendly: 'Thanks so much!\n[your name]', firm: `${PAUSES.has(purpose) ? 'I will pause this part until I hear from you.\n\n' : ''}[your name]` }[tone]
   return [tone === 'email' || tone === 'firm' ? `Subject: ${subject}` : '', open, tone === 'whatsapp' ? '' : intro, body, ask, close].filter(Boolean).join('\n\n')
 }

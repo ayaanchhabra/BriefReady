@@ -1,13 +1,14 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link } from '@/components/ui/Link';
 import { isDomain, workerName } from '@briefready/shared';
-import { openQuestions, useBrief, type Project } from '../../store';
+import { recall, remember } from '@/lib/remember';
+import { openQuestions, usable, useBrief, type Project } from '../../store';
 import Checkin from '../checkin/Checkin';
 import { buildDisputes } from '../disputes/templates';
 import Disputes from '../disputes/Disputes';
-import Expectations, { type OnCompared } from '../expectations/Expectations';
+import Expectations, { type OnCompared, type Progress } from '../expectations/Expectations';
 import Remote from '../expectations/Remote';
-import { buildScenarios } from '../expectations/scenarios';
+import { buildScenarios, type Scenario } from '../expectations/scenarios';
 import type { Aspect } from '../visual-resolver/styles';
 import VisualResolver from '../visual-resolver/VisualResolver';
 import LiteralBuild from './LiteralBuild';
@@ -16,10 +17,10 @@ const DependencyGraph = lazy(() => import('../dependencies/DependencyGraph').the
 const button = 'rounded-lg border border-slate-400 px-3 py-1.5 text-sm';
 
 const NoProject = () => (
-  <main className="mx-auto max-w-2xl space-y-3 p-4">
+  <div className="mx-auto max-w-2xl space-y-3 p-4">
     <h1 className="font-display text-3xl">No project yet</h1>
     <p>Paste a client request on the <Link className="underline" to="/start">Start page</Link> first.</p>
-  </main>
+  </div>
 );
 
 /** Large projects that also need a brand look. A sample web page says nothing about a bridge. */
@@ -31,15 +32,18 @@ function BuildPage() {
   const approved = Object.keys(p.overrides).filter(id => p.overrides[id].basis === 'approved');
   const look = p.requirements.filter(r => r.id.startsWith('look:')).map(r => ({ aspect: r.id.slice(5) as Aspect, value: r.description }));
   return (
-    <main className="space-y-8 pb-8">
+    <div className="space-y-8 pb-8">
       <LiteralBuild type={p.projectType} requirements={p.requirements} messages={p.messages} approvedIds={approved} />
       {(!isDomain(p.projectType) || BRANDED.has(p.projectType) || look.length > 0) && <VisualResolver key={p.id} initial={look} onChange={parts => useBrief.getState().setLook(parts)} />}
       <section className="mx-auto max-w-5xl px-4">
         <Suspense fallback={<p role="status">Loading the map…</p>}><DependencyGraph /></Suspense>
       </section>
-    </main>
+    </div>
   );
 }
+
+const ROUND = 'briefready.expect';
+interface Round { scenarios: Scenario[]; progress?: Progress }
 
 /** Keeps both answers. Conflicts stay open until both sides approve one wording. */
 const saveAnswers: OnCompared = answers => {
@@ -53,12 +57,16 @@ const saveAnswers: OnCompared = answers => {
 function Compare({ p }: { p: Project }) {
   const [online, setOnline] = useState(false);
   // Fixed at the start, so approving one decision does not remove the others from the screen.
-  const [scenarios] = useState(() => buildScenarios(p));
+  // Leaving the page or refreshing it keeps the questions, the answers and the wording that is being agreed.
+  const [round, setRound] = useState<Round>(() => recall<Round>(ROUND, p.id, 'browser') ?? { scenarios: buildScenarios(p) });
+  const { scenarios } = round;
+  const keep = (progress: Progress) => remember(ROUND, p.id, { scenarios, progress }, 'browser');
+  const again = () => { const fresh = { scenarios: buildScenarios(useBrief.getState().project ?? p) }; remember(ROUND, p.id, fresh, 'browser'); setRound(fresh); };
   return (
     <>
       <p className="mx-auto max-w-2xl p-4 pb-0"><button className={button} onClick={() => setOnline(!online)}>{online ? 'Use one device instead' : 'Use two devices instead'}</button></p>
       {online ? <Remote scenarios={scenarios} onCompared={saveAnswers} /> : (
-        <Expectations worker={workerName(p.projectType)} scenarios={scenarios} onCompared={saveAnswers} onApproved={d => {
+        <Expectations key={JSON.stringify(scenarios.map(x => x.id)) + !round.progress} worker={workerName(p.projectType)} scenarios={scenarios} saved={round.progress} onProgress={keep} onAgain={again} onCompared={saveAnswers} onApproved={d => {
           const { setFinalWording, approveDecision } = useBrief.getState();
           setFinalWording(d.requirementId, d.finalWording);
           approveDecision(d.requirementId, 'freelancer');
@@ -87,7 +95,7 @@ function CheckinPage() {
       {own && open.length > 5 && <p className="mx-auto max-w-xl p-4 pb-0"><button className={button} onClick={() => setAll(!all)}>{all ? 'Send only the top 5 questions' : `Send all ${open.length} questions`}</button></p>}
       <Checkin
         questions={all ? open : open.slice(0, 5)}
-        matches={replies => replies.filter(r => r.answer !== 'Unsure' && open.some(q => q.id === r.id)).length}
+        matches={replies => replies.filter(r => open.some(q => q.id === r.id && usable(q, r.answer.replace(/^Something else: /, '')))).length}
         onImport={replies => useBrief.getState().importClientAnswers(replies.map(r => ({ questionId: r.id, answer: r.answer })))}
       />
     </>

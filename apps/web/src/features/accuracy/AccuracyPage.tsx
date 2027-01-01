@@ -3,8 +3,10 @@ import results from "./results.json";
 
 const show = (v: number | null) => (v === null ? "No cases" : `${v}%`);
 const COLUMNS: [string, (r: (typeof results.rows)[number]) => string][] = [
+  ["Confirmed: right kind of point", (r) => show(r.rightKind)],
   ["Confirmed: precision", (r) => show(r.confirmedPrecision)],
   ["Confirmed: recall", (r) => show(r.confirmedRecall)],
+  ["Parts of messages not found at all", (r) => show(r.nothingFound)],
   ["Unclear: precision", (r) => show(r.unclearPrecision)],
   ["Unclear: recall", (r) => show(r.unclearRecall)],
   ["Missing decisions found", (r) => show(r.missingFound)],
@@ -36,7 +38,8 @@ export function AccuracyPage() {
         ))}
       </div>
       <Card className="mt-6 space-y-2 text-sm">
-        <p><strong>Precision:</strong> of the points marked this way, how many were right.</p>
+        <p><strong>Right kind of point:</strong> of the confirmed points, how many were also sorted correctly, such as a feature and not an exclusion.</p>
+        <p><strong>Precision:</strong> of the points marked this way, how many point at words that really have that status. It does not check the kind.</p>
         <p><strong>Recall:</strong> of the points that are really there, how many were found.</p>
         <p><strong>Classifier:</strong> {results.classifierOn ? "on, because it improved these results." : "off. It is switched on only when it improves one status and harms neither."}</p>
         <p><strong>Deep Check:</strong> {results.llm.startsWith("Measured") ? results.llm : "not measured yet, so no number is shown."}</p>

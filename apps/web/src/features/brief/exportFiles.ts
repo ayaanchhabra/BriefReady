@@ -10,6 +10,9 @@ function pages(p: Project): { title: string; lines: Line[] }[] {
     ...groupsOf(p).filter(([g]) => g !== 'clarification').map(([g, title]) => ({ title: `Checklist: ${title}`, lines: p.checklist.filter(i => i.group === g).map(i => ({ text: `[${i.done ? 'x' : ' '}] ${i.text}${i.proposed ? ' (proposed, not agreed yet)' : ''}` })) })).filter(s => s.lines.length),
   ]
 }
+const titleOf = (p: Project) => p.edits.title?.trim() || 'Project brief'
+/** Windows and Mac do not allow these characters in a file name. */
+const fileName = (p: Project, type: string) => `${(p.edits.title?.trim() ? `${p.edits.title.trim()} brief` : 'BriefReady brief').replace(/[\\/:*?"<>|\n]+/g, ' ').replace(/\s+/g, ' ').slice(0, 80).trim()}.${type}`
 const save = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) }
 const plain = (s: string) => s.replace(/₹\s?/g, 'Rs. ').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[–—]/g, '-').replace(/…/g, '...')
 
@@ -25,20 +28,21 @@ export async function exportPdf(p: Project): Promise<'saved' | 'print'> {
     for (const line of doc.splitTextToSize(plain(text), width - indent) as string[]) { if (y > 780) { doc.addPage(); y = 64 } doc.text(line, left + indent, y); y += size * 1.35 }
     y += gap
   }
-  write('Project brief', 24, true, 20, 0, 10)
+  write(titleOf(p), 24, true, 20, 0, 10)
   for (const s of data) {
     if (y > 720) { doc.addPage(); y = 64 }
     y += 8; write(s.title, 13, true, 20)
     for (const l of s.lines) { write(l.text, 11, false, 40, 0, l.sub ? 0 : 4); if (l.sub) write(l.sub, 9.5, false, 95, 12) }
   }
-  doc.save('BriefReady brief.pdf')
+  doc.setProperties({ title: titleOf(p) })
+  doc.save(fileName(p, 'pdf'))
   return 'saved'
 }
 export async function exportWord(p: Project) {
   const { Document, HeadingLevel, Packer, Paragraph, TextRun } = await import('docx')
-  const children = [new Paragraph({ text: 'Project brief', heading: HeadingLevel.TITLE }), ...pages(p).flatMap(s => [
+  const children = [new Paragraph({ text: titleOf(p), heading: HeadingLevel.TITLE }), ...pages(p).flatMap(s => [
     new Paragraph({ text: s.title, heading: HeadingLevel.HEADING_2, spacing: { before: 240 } }),
     ...s.lines.flatMap(l => [new Paragraph({ children: [new TextRun(l.text)] }), ...(l.sub ? [new Paragraph({ indent: { left: 360 }, children: [new TextRun({ text: l.sub, italics: true, color: '555555', size: 19 })] })] : [])]),
   ])]
-  save(await Packer.toBlob(new Document({ title: 'Project brief', sections: [{ children }] })), 'BriefReady brief.docx')
+  save(await Packer.toBlob(new Document({ title: titleOf(p), sections: [{ children }] })), fileName(p, 'docx'))
 }

@@ -35,6 +35,8 @@ export function contradictions(messages: Message[], reqs: Requirement[]): Contra
     const compare = (list: Requirement[], value: (r: Requirement) => unknown, explanation: string) => {
       for (const later of list.slice(1)) if (value(later) !== value(list[0])) add(proof(list[0]), proof(later), explanation);
     };
+    // Two videos can have two lengths. One video cannot.
+    if (reqs.filter((r) => r.category === "deliverable" && r.messageId === m.id).length <= 1) compare(same("duration"), (r) => (amount(r.quote!) * (/min/i.test(r.quote!) ? 60 : 1)), "Two different lengths are given.");
     compare(same("deadline"), day, "Two different dates are given.");
     compare(same("page_count"), (r) => amount(r.quote!), "Two different page counts are given.");
     compare(same("budget"), (r) => amount(r.quote!), "Two different budgets are given.");

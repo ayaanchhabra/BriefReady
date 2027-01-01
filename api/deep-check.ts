@@ -6,7 +6,10 @@ export async function POST(request: Request) {
   // Other websites must not spend this project's free AI limit.
   const origin = request.headers.get("origin");
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (origin && host && !origin.endsWith("//" + host)) return json(403, { error: "Deep Check only works on the BriefReady website." });
+  // Every browser sends this header with a POST, so a request without it does not come from the website.
+  let from = "";
+  try { from = new URL(origin ?? "").host; } catch { /* refused below */ }
+  if (!from || from !== host) return json(403, { error: "Deep Check only works on the BriefReady website." });
   if (Number(request.headers.get("content-length") ?? 0) > 100000) return json(413, { error: "The messages are too long for a Deep Check." });
 
   let body: unknown;

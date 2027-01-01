@@ -53,11 +53,11 @@ export function Drawer({ open, onClose, title, children }: { open: boolean; onCl
   </dialog>
 }
 /** Text that turns into an input when you click Edit. Enter saves, Escape cancels. */
-export function EditableText({ value, onSave, label, placeholder, className }: { value: string; onSave: (v: string) => void; label: string; placeholder?: string; className?: string }) {
+export function EditableText({ value, onSave, label, placeholder, className, canClear }: { value: string; onSave: (v: string) => void; label: string; placeholder?: string; className?: string; canClear?: boolean }) {
   const [draft, setDraft] = useState<string | null>(null)
   const cancelled = useRef(false)
   if (draft === null) return <span className={cx('group inline-flex min-w-0 items-start gap-1', className)}><span className="min-w-0 break-words">{value || <span className="text-slate-500">{placeholder}</span>}</span><button type="button" aria-label={`Edit ${label}`} onClick={() => { cancelled.current = false; setDraft(value) }} className="-my-1 shrink-0 rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"><PencilLine size={14} /></button></span>
-  const done = () => { if (!cancelled.current && draft.trim() && draft.trim() !== value) onSave(draft.trim()); setDraft(null) }
+  const done = () => { if (!cancelled.current && (draft.trim() || canClear) && draft.trim() !== value) onSave(draft.trim()); setDraft(null) }
   return <input autoFocus aria-label={label} className={inputClass} value={draft} onChange={e => setDraft(e.target.value)} onBlur={done} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { cancelled.current = true; e.currentTarget.blur() } }} />
 }
 export function CopyButton({ text, children, kind }: { text: () => string; children: ReactNode; kind?: Kind }) {

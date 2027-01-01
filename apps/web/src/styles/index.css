@@ -86,6 +86,10 @@ body {
 }
 
 @layer base {
+  /* The question floats inside its card, so the first answer must start below it and not beside it. */
+  fieldset > legend + * {
+    clear: both;
+  }
   mark {
     color: inherit;
   }

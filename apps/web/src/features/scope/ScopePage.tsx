@@ -28,17 +28,17 @@ function Change({ c, p }: { c: AcceptedChange; p: Project }) {
 }
 export function ScopePage() {
   const p = useBrief(s => s.project)
-  const [text, setText] = useState(''), [error, setError] = useState('')
+  const [text, setText] = useState(''), [error, setError] = useState(''), [calm, setCalm] = useState(false)
   if (!p) return <Empty title="No project yet">Paste a client request on the <Link className="underline" to="/start">Start page</Link> first.</Empty>
   const r = readiness(p), draftDiffers = !!p.agreed && JSON.stringify(p.agreed.requirements.map(x => [x.id, x.status, x.quote, x.description])) !== JSON.stringify(p.requirements.map(x => [x.id, x.status, x.quote, x.description]))
-  const check = () => { try { useBrief.getState().checkScopeChange(text); setText(''); setError('') } catch { setError('This message could not be checked, so nothing was changed. Please try again.') } }
+  const check = () => { try { const before = p.scopeChanges.length; useBrief.getState().checkScopeChange(text); setCalm(useBrief.getState().project!.scopeChanges.length === before); setText(''); setError('') } catch { setError('This message could not be checked, so nothing was changed. Please try again.') } }
   const agreed = p.agreed?.requirements.filter(x => x.status === 'confirmed') ?? []
   return <div className="mx-auto max-w-4xl space-y-6">
     <div><h1 className="font-display text-3xl">Scope changes</h1><p className="text-slate-600">Compare new requests with what you both agreed.</p></div>
     {!p.agreed ? <Card title="Agree the scope first"><p className="mb-3">Once the client is happy with the brief, save it as the agreed scope. New requests will be compared with it.</p>{r.blockers.length > 0 && <div className="mb-3"><Notice>{r.blockers.length} important {r.blockers.length > 1 ? 'points are' : 'point is'} still open: {r.blockers.map(b => b.title).join(', ')}. You can still continue.</Notice></div>}<Button kind="primary" onClick={() => useBrief.getState().agreeScope()}>The client agreed to this scope</Button></Card>
       : <>
         {draftDiffers && <Notice><div className="flex flex-wrap items-center justify-between gap-3"><span className="flex-1 basis-60">Your draft is different from the agreed scope. It only becomes the agreed scope when the client approves it.</span><Button onClick={() => useBrief.getState().agreeScope()}>The client approved the update</Button></div></Notice>}
-        <Card title="Check a new request"><textarea aria-label="New client request" className={`${inputClass} min-h-24`} placeholder="Paste the client’s new message" value={text} onChange={e => setText(e.target.value)} /><div className="mt-3"><Button kind="primary" disabled={!text.trim()} onClick={check}>Compare with agreed scope</Button></div>{error && <div className="mt-3"><Notice tone="red">{error}</Notice></div>}</Card>
+        <Card title="Check a new request"><textarea aria-label="New client request" className={`${inputClass} min-h-24`} placeholder="Paste the client’s new message" value={text} onChange={e => setText(e.target.value)} /><div className="mt-3"><Button kind="primary" disabled={!text.trim()} onClick={check}>Compare with agreed scope</Button></div>{error && <div className="mt-3"><Notice tone="red">{error}</Notice></div>}{calm && !error && <div className="mt-3"><Notice>This message asks for no change. It was saved in the conversation.</Notice></div>}</Card>
         {p.scopeChanges.length ? <ul className="space-y-4" aria-label="Changes">{[...p.scopeChanges].reverse().map(c => <Change key={c.id} c={c} p={p} />)}</ul> : <Empty title="No new requests yet">Things the client doesn’t mention are never treated as removed.</Empty>}
         <Card title={`Agreed scope (version ${p.agreed.version})`}><ul className="space-y-2">{agreed.map(x => <li key={x.id} className="flex flex-wrap items-center justify-between gap-2"><span>{x.title}</span><StatusBadge status="confirmed" label="Agreed" /></li>)}{!agreed.length && <li className="text-slate-600">Nothing was confirmed when this was agreed.</li>}</ul></Card>
         {p.scopeChanges.length > 0 && <MessagesPanel p={p} start="scope" only={['scope', 'extra', 'approval']} />}

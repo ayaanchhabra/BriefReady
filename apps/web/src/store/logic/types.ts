@@ -44,7 +44,7 @@ export interface Draft {
 }
 export interface Snapshot extends Draft { mode: AnalysisResult['mode']; messageIds: string[] }
 /** The shared Version, with a snapshot that also remembers edits, approvals and checklists. */
-export interface SavedVersion extends Version { snapshot: Snapshot }
+export interface SavedVersion extends Version { snapshot: Snapshot; /** Named by the user, so it is kept longer. */ saved?: boolean }
 export interface Agreed { at: string; version: number; requirements: Requirement[] }
 export interface Project extends Draft {
   id: string

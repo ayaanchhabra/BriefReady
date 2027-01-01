@@ -5,18 +5,22 @@ export interface Reply { id: string; question: string; answer: string }
 
 export function encode(data: unknown): string {
   const bytes = new TextEncoder().encode(JSON.stringify(data));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+const MOST = 100;
 // Anyone can edit a link, so check the shape before using it.
 function decode(value: string): unknown[] | null {
   try {
     const raw = atob(value.replace(/-/g, '+').replace(/_/g, '/'));
     const data: unknown = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, c => c.charCodeAt(0))));
-    return Array.isArray(data) && data.length <= 30 ? data : null;
+    return Array.isArray(data) && data.length && data.length <= MOST ? data : null;
   } catch { return null; }
 }
-const isText = (v: unknown) => typeof v === 'string' && v.length <= 500;
+const isText = (v: unknown) => typeof v === 'string' && v.length <= 1000;
+/** Only what fits goes into a link, so the client never gets one that does not open. */
+const fit = (s: string) => (s.length > 480 ? `${s.slice(0, 479)}…` : s);
+export const questionsFor = (list: Question[]) => list.slice(0, MOST).map(({ id, text, type, options }) => ({ id, text: fit(text), type, options: options?.map(fit) }));
 const types = ['single', 'yes_no', 'date', 'number', 'dropdown', 'text'];
 
 export function readHash(hash: string): { kind: 'none' | 'bad' } | { kind: 'ask'; questions: Question[] } | { kind: 'reply'; replies: Reply[] } {

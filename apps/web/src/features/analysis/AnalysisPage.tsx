@@ -1,6 +1,7 @@
 import type { ProjectType, Status } from "@briefready/shared";
 import { Copy, Filter } from "lucide-react";
 import { useState } from "react";
+import { otherScript, unread } from "@briefready/nlp-engine";
 import { Link } from "@/components/ui/Link";
 import { Badge, Button, Card, EmptyState, Select, Tabs, useToast } from "@/components/ui";
 import { TypeOptions } from "@/components/ui/TypeOptions";
@@ -43,6 +44,8 @@ function Workspace({ p }: { p: Project }) {
   const count = (s: Status) => p.requirements.filter((r) => r.status === s).length;
   const conflicts = p.contradictions.filter((c) => c.state === "open");
   const open = openQuestions(p);
+  const live = p.messages.filter((m) => m.kind !== "change_request" && !p.archivedMessageIds.includes(m.id));
+  const skipped = unread(live, p.requirements), foreign = live.some((m) => otherScript(m.text));
   const shown = allQuestions ? open : open.slice(0, 5);
 
   function show(id: string) {
@@ -116,6 +119,22 @@ function Workspace({ p }: { p: Project }) {
           </label>
 
           <DeepCheck p={p} />
+
+          {skipped.length || foreign ? (
+            <Card className="border-unclear/50">
+              <h3 className="font-display text-xl">Words we did not understand</h3>
+              {foreign ? <p className="mt-1 text-sm">Part of this message is in a script our check cannot read, such as Hindi. Use Deep Check for it, or type it in English letters.</p> : null}
+              {skipped.length ? <p className="mt-1 text-sm text-muted">These led to no point, so they are not in the brief. Add what matters.</p> : null}
+              <ul className="mt-2 divide-y divide-line">
+                {skipped.map((u) => (
+                  <li key={`${u.messageId}:${u.start}`} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span className="min-w-0 break-words font-mono">“{u.quote}”</span>
+                    <Button variant="secondary" className="shrink-0 px-2 py-1 text-xs" aria-label={`Add as a point: ${u.quote}`} onClick={() => useBrief.getState().addFromWords(u.messageId, u.start, u.end)}>Add as a point</Button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
 
           {conflicts.length > 0 ? (
             <Card className="border-unclear/50">

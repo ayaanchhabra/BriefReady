@@ -1,7 +1,7 @@
-import { analyze, findVague, isDomain, verifyEvidence } from "@briefready/nlp-engine";
+import { analyze, findVague, isDomain, otherScript, unread, verifyEvidence } from "@briefready/nlp-engine";
 import type { AnalysisResult, Message, ProjectType } from "@briefready/types";
 
-export { isDomain, verifyEvidence };
+export { isDomain, otherScript, unread, verifyEvidence };
 
 export const TO_BE_CONFIRMED = "To be confirmed";
 

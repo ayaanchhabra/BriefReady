@@ -25,6 +25,16 @@ export function merge(local: AnalysisResult, llm: DeepResult, corrections: Recor
   const out = local.requirements.map((r) => ({ ...r }));
   const ambiguities: Ambiguity[] = [...local.ambiguities];
   const contradictions: Contradiction[] = [...local.contradictions];
+  // A question about the date says nothing about the website itself, so it must not put the website in doubt.
+  const ABOUT: [string[], RegExp][] = [
+    [["deadline", "timeline", "start_date"], /\b(?:deadline|due|delivery date|launch date|finish date|by when|what date|which date|exact date|when (?:do|should|must|will|is))\b/i],
+    [["budget", "funding"], /\b(?:budget|cost|price|spend)\b/i],
+    [["page_count"], /\bhow many (?:pages|screens)\b/i],
+    [["revision_limit"], /\b(?:revisions?|rounds of changes)\b/i],
+    [["design", "tone"], /\b(?:style|look and feel|colou?rs?|fonts?)\b/i],
+  ];
+  const elsewhere = (question: string | null, category: string) => !!question && ABOUT.some(([kinds, words]) => !kinds.includes(category) && words.test(question));
+  const alreadyAsked = (question: string | null) => !!question && ABOUT.some(([kinds, words]) => words.test(question) && out.some((r) => kinds.includes(r.category)));
   const doubt = (r: Requirement, question: string | null) => {
     r.status = "unclear";
     r.needsReview = true;
@@ -35,7 +45,7 @@ export function merge(local: AnalysisResult, llm: DeepResult, corrections: Recor
   const TWIN: Record<string, string> = { platforms: "channels", channels: "platforms", deadline: "timeline", timeline: "deadline" };
   for (const found of llm.requirements) {
     if (found.status === "missing") {
-      if (found.clarificationQuestion && !out.some((r) => r.category === found.category || r.category === TWIN[found.category] || r.title.toLowerCase() === found.title.toLowerCase())) out.push({ ...found, quote: null, messageId: null, start: null, end: null, detectedBy: "llm" });
+      if (found.clarificationQuestion && !alreadyAsked(found.clarificationQuestion) && !out.some((r) => r.category === found.category || r.category === TWIN[found.category] || r.title.toLowerCase() === found.title.toLowerCase())) out.push({ ...found, quote: null, messageId: null, start: null, end: null, detectedBy: "llm" });
       continue;
     }
     const at = find(found, messages);
@@ -47,7 +57,7 @@ export function merge(local: AnalysisResult, llm: DeepResult, corrections: Recor
       // A decision that was missing is not repeated. The item with the client's words replaces it.
       const gap = out.findIndex((r) => r.status === "missing" && r.category === found.category);
       if (gap >= 0) out.splice(gap, 1);
-      out.push({ ...found, ...at, detectedBy: "llm", status: "unclear", needsReview: true, clarificationQuestion: found.clarificationQuestion ?? "Do you want this now: \u201C" + at.quote + "\u201D?" });
+      out.push({ ...found, ...at, detectedBy: "llm", status: "unclear", needsReview: true, clarificationQuestion: (elsewhere(found.clarificationQuestion, found.category) ? null : found.clarificationQuestion) ?? "Do you want this now: \u201C" + at.quote + "\u201D?" });
       if (notes) ambiguities.push(notes);
       continue;
     }
@@ -65,6 +75,8 @@ export function merge(local: AnalysisResult, llm: DeepResult, corrections: Recor
       const same = r.category === found.category;
       const opposite = found.category === "exclusion";
       if (!opposite && !(same && r.status !== found.status)) continue;
+      // The client named the thing to be made. Open details do not make that unclear.
+      if (!opposite && r.status === "confirmed" && (r.category === "deliverable" || elsewhere(found.clarificationQuestion, r.category))) continue;
       doubt(r, found.clarificationQuestion);
       if (notes && !ambiguities.some((a) => a.requirementId === r.id)) ambiguities.push({ ...notes, requirementId: r.id, phrase: r.quote! });
     }

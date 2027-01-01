@@ -9,6 +9,9 @@ import { verifyEvidence } from "./verify";
 const RANK = { dealbreaker: 0, important: 1, later: 2 };
 const byQuestion = new Map(VAGUE.map((v) => [v.question, { type: v.type, options: v.options }]));
 
+/** True when "Yes" or "No" answers the question. "What is the exact deadline?" and "one phase or the whole project?" need words. */
+export const isYesNo = (question: string) => /(?:^|[,.] )(?:do|does|did|is|are|was|should|must|will|can|could|has|have|would)\b[^.]*\?$/i.test(question) && !/\bor\b(?! not\b)[^\u201D]*\?$/i.test(question);
+
 /** Every open question, most important first. Screens show about five at a time. */
 export function questionsFor(requirements: Requirement[]): Question[] {
   const dated = requirements.some((r) => r.category === "deadline" && r.status === "confirmed");
@@ -19,7 +22,7 @@ export function questionsFor(requirements: Requirement[]): Question[] {
     .sort((a, b) => RANK[a.priority] - RANK[b.priority])
     .map((r, order) => {
       const text = r.clarificationQuestion!;
-      const { type, options } = answerType(text) ?? byQuestion.get(text) ?? { type: r.needsReview && r.quote ? "yes_no" as const : "text" as const, options: undefined };
+      const { type, options } = answerType(text) ?? byQuestion.get(text) ?? { type: r.quote && isYesNo(text) ? "yes_no" as const : "text" as const, options: undefined };
       return { id: "q:" + r.id, requirementId: r.id, text, type, ...(options ? { options } : {}), priority: r.priority, order, state: "open" };
     });
 }

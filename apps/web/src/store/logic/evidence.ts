@@ -21,6 +21,7 @@ export function relocate(r: Requirement, text: string): Requirement | null {
   return { ...r, start: first, end: first + r.quote.length }
 }
 export function messageLabel(messageId: string | null, messages: Message[]) {
+  if (messageId === '') return 'Agreed by both sides'
   const m = messages.find(x => x.id === messageId)
   if (!m) return ''
   if (m.kind === 'original') return 'Original request'

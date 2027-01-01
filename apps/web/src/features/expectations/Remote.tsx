@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { recall, remember } from '@/lib/remember';
 import { createSession, remoteReady, submitClient, viewSession, type Session } from '../../lib/supabase/sessions';
 import { answerText, compare, isComplete, summarise, OTHER, UNSURE, type Answer } from './match';
 import type { Scenario } from './scenarios';
 import type { OnCompared } from './Expectations';
 
 type Answers = Record<string, Answer>;
+const KEPT = 'briefready.remote';
 const page = 'mx-auto max-w-2xl space-y-4 p-4 text-left text-slate-900';
 const button = 'rounded-lg bg-strong px-4 py-2 font-semibold text-[#fff] disabled:opacity-40';
 const box = 'rounded-lg border border-slate-300 p-4';
@@ -14,7 +16,8 @@ const linkFor = (token: string) => `${window.location.href.split('#')[0]}#${toke
 export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[]; onCompared?: OnCompared }) {
   const [token, setToken] = useState(window.location.hash.slice(1));
   const [session, setSession] = useState<Session<Scenario, Answers> | null>(null);
-  const [answers, setAnswers] = useState<Answers>({});
+  const [answers, setAnswers] = useState<Answers>(() => recall<Answers>(KEPT, window.location.hash) ?? {});
+  useEffect(() => { if (Object.keys(answers).length) remember(KEPT, window.location.hash, answers); }, [answers]);
   const [clientLink, setClientLink] = useState('');
   const [copied, setCopied] = useState('');
   const [note, setNote] = useState('');
@@ -52,11 +55,11 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
     setBusy(false);
   }
 
-  if (!remoteReady) return <main className={page}>Online sessions are not set up. Use same-device mode instead.</main>;
-  if (token && !session) return <main className={page}><p role="status">{note || 'Loading…'}</p><button className={button} onClick={() => void load()}>Try again</button></main>;
+  if (!remoteReady) return <div className={page}>Online sessions are not set up. Use same-device mode instead.</div>;
+  if (token && !session) return <div className={page}><p role="status">{note || 'Loading…'}</p><button className={button} onClick={() => void load()}>Try again</button></div>;
 
   if (session?.role === 'freelancer' && !session.client) return (
-    <main className={page}>
+    <div className={page}>
       <h1 className="font-display text-3xl">Waiting for the client</h1>
       {clientLink
         ? <><p>Send this link to your client. It works for 7 days.</p><p className="break-all">{clientLink}</p>
@@ -66,14 +69,14 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
       <p>Save this page’s address to see the results later. Don’t share it: it shows your answers.</p>
       <button className={button} onClick={() => void load()}>Check for answers</button>
       <p role="status">{note}</p>
-    </main>
+    </div>
   );
 
   if (session?.client && session.freelancer) {
     const results = session.scenarios.map(s => compare(session.freelancer![s.id], session.client![s.id]));
     const total = summarise(results);
     return (
-      <main className={page}>
+      <div className={page}>
         <h1 className="font-display text-3xl">How your answers compare</h1>
         <p>Matching: {total.matching}. Conflicting: {total.conflicting}. Unresolved: {total.unresolved}.</p>
         {session.scenarios.map((s, i) => (
@@ -88,14 +91,14 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
           <button className={button} disabled={saved} onClick={() => { onCompared(session.scenarios.map(s => ({ requirementId: s.requirementId, freelancer: answerText(session.freelancer![s.id]), client: answerText(session.client![s.id]) }))); setSaved(true); }}>{saved ? 'Saved to your project' : 'Save these answers to my project'}</button>
           <p>Nothing is agreed yet. Confirm the final wording with your client, then log their reply on the Brief page.</p>
         </>}
-      </main>
+      </div>
     );
   }
 
   const list = session?.scenarios ?? scenarios;
   const set = (id: string, a: Answer) => setAnswers(all => ({ ...all, [id]: a }));
   return (
-    <main className={page}>
+    <div className={page}>
       <h1 className="font-display text-3xl">{token ? 'Your answers' : 'Answer first, then invite your client'}</h1>
       {list.map(s => (
         <fieldset key={s.id} className={box}>
@@ -110,6 +113,6 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
       ))}
       <button className={button} disabled={busy || list.length === 0 || !list.every(s => isComplete(answers[s.id]))} onClick={() => void send()}>{busy ? 'Sending…' : 'Submit my answers'}</button>
       <p role="status">{note}</p>
-    </main>
+    </div>
   );
 }

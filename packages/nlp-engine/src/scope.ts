@@ -1,6 +1,12 @@
 import type { Clause } from "./split";
 
-const NEGATION = /\b(no|not|without|don['\u2019]?t|do not|nahi|nahin)\b(?! (?:more|less|later|longer|over) than)|^(?:please )?(?:avoid|skip|leave out|remove)\b/i;
+/** Polite words before a request: "Actually, can you please drop ...". */
+export const POLITE = "(?:(?:please|actually|also|sorry|ok(?:ay)?|so|now|then|let['\u2019]?s|(?:can|could|would|will) (?:you|we)|(?:you|we) can|(?:i|we)(?:['\u2019]d| would)? (?:want|like|need) to)[, ]+)*";
+const NEGATION = new RegExp("\\b(no|not|without|don['\u2019]?t|do not|nahi|nahin)\\b(?! (?:(?:be|take|cost|last|go|run) )?(?:more|less|later|longer|over) than| exceed)|^" + POLITE + "(?:avoid|skip|leave out|remove|scrap|ditch|get rid of|take out|(?:drop|cancel|delete) (?:the|our|my|that|this|those|these|all|any|online)|drop(?= \\p{L}+ ?\\p{L}*$)(?! ?down))(?![\\p{L}-])", "iu");
+/** These contain a "no" but ask for the thing: "don't forget to add a form", "we can't do without booking". */
+const ASKS_FOR_IT = /\b(?:(?:don['\u2019]?t|do not|never|not to|without) (?:forget(?:ting)?|miss(?:ing)?|leav(?:e|ing) out|skip(?:ping)?|hesitate|fail)|(?:can['\u2019]?t|can ?not|could ?n['\u2019]?t|won['\u2019]?t|will not) (?:do|work|live|go|launch|start|manage|be done|function) without|not (?:only|just)|no(?:t)? (?:doubt|matter))\b/gi;
+/** Same length, so every position stays right. */
+const hideIdioms = (text: string) => text.replace(ASKS_FOR_IT, (m) => "~".repeat(m.length));
 const TRAILING_NO = /\bnahin?\b/i;
 const CONDITION = /\b(if|agar)\b/i;
 const HEDGE = /\b(maybe|might|perhaps|later(?! than)|not sure|possibly|shayad|someday|some day|in (?:the )?future|if possible|baad mein|don['\u2019]?t know)\b/i;
@@ -17,7 +23,8 @@ const bare = (text: string) => !/[\p{L}\p{N}]/u.test(text.replace(FILLER, ""));
 
 /** Splits a clause only where a "no" or a "maybe" stops applying. */
 export function scopes(clause: Clause): Scope[] {
-  if (CONDITION.test(clause.text)) return [{ ...clause, kind: "unsure" }];
+  const plain = hideIdioms(clause.text);
+  if (CONDITION.test(plain)) return [{ ...clause, kind: "unsure" }];
 
   const parts: Scope[] = [];
   const add = (from: number, to: number) => {
@@ -25,11 +32,11 @@ export function scopes(clause: Clause): Scope[] {
     const text = raw.trim();
     if (!text) return;
     const start = clause.start + from + raw.indexOf(text);
-    const kind: Kind = HEDGE.test(text) ? "unsure" : NEGATION.test(text) ? "excluded" : "stated";
+    const kind: Kind = HEDGE.test(text) ? "unsure" : NEGATION.test(hideIdioms(text)) ? "excluded" : "stated";
     parts.push({ text, start, end: start + text.length, kind });
   };
   let last = 0;
-  for (const edge of clause.text.matchAll(EDGE)) { add(last, edge.index); last = edge.index + edge[0].length; }
+  for (const edge of plain.matchAll(EDGE)) { add(last, edge.index); last = edge.index + edge[0].length; }
   add(last, clause.text.length);
 
   const direct = parts.map((p) => p.kind);

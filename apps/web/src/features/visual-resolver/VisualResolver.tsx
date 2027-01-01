@@ -10,6 +10,8 @@ export default function VisualResolver({ initial = [], onChange }: { initial?: P
   const [own, setOwn] = useState<Partial<Choices>>(() => Object.fromEntries(initial.map(p => [p.aspect, p.value])));
   const [approved, setApproved] = useState<Preference[]>(initial);
   const [rejected, setRejected] = useState(false);
+  const [sure, setSure] = useState(false);
+  const rejectAll = () => { setSure(false); setRejected(true); save([]); setChoices(Object.fromEntries(aspects.map(a => [a, OWN])) as Choices); };
   const [copied, setCopied] = useState('');
 
   const save = (next: Preference[]) => { setApproved(next); setCopied(''); onChange?.(next); };
@@ -27,8 +29,9 @@ export default function VisualResolver({ initial = [], onChange }: { initial?: P
         {Object.keys(templates).map(name => (
           <button key={name} className={control} onClick={() => { setChoices({ ...templates[name], ...Object.fromEntries(aspects.filter(a => approved.some(p => p.aspect === a)).map(a => [a, choices[a]])) }); setRejected(false); }}>{name}</button>
         ))}
-        <button className={control} aria-pressed={rejected} onClick={() => { setRejected(true); save([]); setChoices(Object.fromEntries(aspects.map(a => [a, OWN])) as Choices); }}>None of these</button>
+        <button className={control} aria-pressed={rejected} onClick={() => (approved.length ? setSure(true) : rejectAll())}>None of these</button>
       </div>
+      {sure && <div role="alert" className="flex flex-wrap items-center gap-2 rounded border border-slate-400 p-3"><p className="flex-1 basis-60">This removes {approved.length} approved {approved.length > 1 ? 'parts' : 'part'} of the look.</p><button className={control} onClick={rejectAll}>Remove them</button><button className={control} onClick={() => setSure(false)}>Keep them</button></div>}
       {rejected && <p role="status">All templates rejected. Describe what you want below.</p>}
 
       <div className={`rounded-lg border border-slate-400 ${look('colours')} ${look('typography')} ${look('spacing')} ${look('layout')}`} aria-label="Preview">
