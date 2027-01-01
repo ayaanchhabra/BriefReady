@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { messageLabel, useBrief, type Project } from '../../store'
+import { needsAi } from '../analysis/askDeepCheck'
+import { useHandover } from '../analysis/handover'
 import { Button, Card, Empty, inputClass, Notice, Tag, when } from '../brief/kit'
 
 function MessageCard({ p, id }: { p: Project; id: string }) {
@@ -31,7 +33,10 @@ export function RepliesPanel({ p }: { p: Project }) {
       const before = p.history.length
       useBrief.getState().addReply(text)
       const notes = useBrief.getState().project!.history.slice(before).filter(h => h.type !== 'reply')
-      setResult(notes.length ? notes.map(n => n.text).join('\n') : 'Reply logged. It did not settle any open point.'); setText(''); setError('')
+      // The visitor chose "always", so a new unclear reply goes to the AI as well.
+      const now = useBrief.getState().project!, sent = useHandover.getState().always && needsAi(now)
+      if (sent) void useHandover.getState().send(now)
+      setResult(notes.length ? notes.map(n => n.text).join('\n') : `Reply logged. It did not settle any open point.${sent ? ' It was also sent to the AI, as you chose.' : ''}`); setText(''); setError('')
     } catch { setError('The reply could not be analysed, so nothing was changed. Your text is still here. Please try again.') }
   }
   const messages = [...p.messages].sort((a, b) => a.order - b.order)

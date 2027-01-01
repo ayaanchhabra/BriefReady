@@ -14,7 +14,7 @@ export default function Disputes({ worker, disputes, isAdded, onAddQuestion }: P
   const copy = () => navigator.clipboard.writeText(list).then(() => setCopied('Copied'), () => setCopied('Copy failed. Select the text instead.'));
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 p-4 text-left text-slate-900">
+    <div className="mx-auto max-w-2xl space-y-4 p-4 text-left text-slate-900">
       <h1 className="font-display text-3xl">Possible future disputes</h1>
       <p>These conversations are made-up examples. Your client did not say them.</p>
       {disputes.length === 0 && <p>No likely disputes to show.</p>}
@@ -44,6 +44,6 @@ export default function Disputes({ worker, disputes, isAdded, onAddQuestion }: P
           <span className="ml-3 text-sm" role="status">{copied}</span>
         </section>
       )}
-    </main>
+    </div>
   );
 }

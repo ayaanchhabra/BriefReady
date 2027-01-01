@@ -59,8 +59,8 @@ export function LandingPage() {
 
   /** True when starting this text would replace a project that is already saved. */
   function wouldReplace() {
-    const project = useBrief.getState().project;
-    return !!project && project.messages[0]?.text !== text;
+    const { project, cleared } = useBrief.getState(), kept = project ?? cleared;
+    return !!kept && kept.messages[0]?.text !== text;
   }
 
   function analyse(replace = false, deep = deepNext.current) {
@@ -74,6 +74,8 @@ export function LandingPage() {
       return;
     }
     setReplaceOpen(false);
+    // The same message was removed and pasted again, so its project comes back.
+    if (useBrief.getState().cleared?.messages[0]?.text === text) useBrief.getState().undoReset();
     let ai = deep ? "button" : "";
     try {
       const { project, startProject, setProjectType: setType } = useBrief.getState();
@@ -209,7 +211,7 @@ export function LandingPage() {
           <p>One project is saved in this browser at a time. Starting this one deletes the saved brief, replies and history. Export the old brief first if you need it.</p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => analyse(true)}>Replace it</Button>
-            <Button variant="secondary" onClick={() => setReplaceOpen(false)}>Keep the saved project</Button>
+            <Button variant="secondary" onClick={() => { useBrief.getState().undoReset(); setReplaceOpen(false); }}>Keep the saved project</Button>
           </div>
         </div>
       </Modal>

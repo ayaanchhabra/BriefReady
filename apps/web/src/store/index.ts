@@ -6,6 +6,7 @@ import type { Analyze, HistoryEvent, NodeState, Party, Project, SectionKey } fro
 import { reconcile, syncQuestions } from './logic/reconcile'
 import { syncChecklist } from './logic/checklist'
 import { compareScope } from './logic/scope'
+import { answerProblem, isUnsure } from './logic/answers'
 import { evidenceHolds, messageLabel, relocate } from './logic/evidence'
 import { snapshotOf } from './logic/versions'
 import { normal } from './logic/topics'
@@ -19,13 +20,26 @@ export const configureStore = (deps: { analyze: Analyze }) => { analyze = deps.a
 const uid = (prefix: string) => `${prefix}-${crypto.randomUUID().slice(0, 8)}`
 const now = () => new Date().toISOString()
 const entry = (action: string, note?: string): HistoryEntry => ({ at: now(), action, ...(note ? { note } : {}) })
-const isUnsure = (s?: string) => !s?.trim() || normal(s) === 'unsure'
 
 const LOOK_DONE = 'See the approved look'
 
 type Note = Omit<HistoryEvent, 'id' | 'at'>
 const log = (p: Project, ...notes: Note[]): Project => ({ ...p, history: [...p.history, ...notes.map(n => ({ ...n, id: uid('h'), at: now() }))] })
-const withVersion = (p: Project, label: string): Project => ({ ...p, versions: [...p.versions, { number: (p.versions.at(-1)?.number ?? 0) + 1, label, createdAt: now(), snapshot: snapshotOf(p) }] })
+/** Each version is a full copy, and a browser keeps about 5 million characters. The first, the agreed and the newest versions always stay. */
+const MOST_VERSIONS = 30, VERSION_ROOM = 2_000_000
+const trimmed = (versions: Project['versions'], agreed?: number) => {
+  const sizes = new Map(versions.map(v => [v.number, JSON.stringify(v).length]))
+  const kept = [...versions]
+  const room = () => kept.reduce((n, v) => n + sizes.get(v.number)!, 0)
+  while (kept.length > 2 && (kept.length > MOST_VERSIONS || room() > VERSION_ROOM)) {
+    const old = kept.slice(1, -1).filter(v => v.number !== agreed)
+    const drop = old.find(v => !v.saved) ?? old[0]
+    if (!drop) break
+    kept.splice(kept.indexOf(drop), 1)
+  }
+  return kept
+}
+const withVersion = (p: Project, label: string, saved = false): Project => ({ ...p, versions: trimmed([...p.versions, { number: (p.versions.at(-1)?.number ?? 0) + 1, label, createdAt: now(), snapshot: snapshotOf(p), ...(saved ? { saved } : {}) }], p.agreed?.version) })
 /** Recalculates everything that depends on requirements. Call after any change to them. */
 const settle = (p: Project): Project => {
   const requirements = p.requirements.filter(r => !p.removedIds.includes(r.id))
@@ -50,6 +64,24 @@ const matchOf = (d: Pick<Decision, 'freelancerAnswer' | 'clientAnswer'>): Decisi
     : isUnsure(d.freelancerAnswer) || isUnsure(d.clientAnswer) ? 'unresolved'
       : normal(d.freelancerAnswer) === normal(d.clientAnswer) ? 'matching' : 'conflicting'
 
+/** Points whose value is the client's own words, so "Yes" confirms those words. */
+const VALUE = new Set(['deadline', 'budget', 'timeline', 'start_date'])
+const NEXT: Record<string, string> = { deadline: 'What exact delivery date do you need?', budget: 'What is the most you want to spend?', timeline: 'How long should the whole project take, or when must it be finished?' }
+/** "ASAP" as a deadline or "cheap" as a budget: the words hold no value yet. */
+export const needsValue = (r: Requirement) => (r.category === 'deadline' || r.category === 'budget') && r.status !== 'confirmed' && !!r.quote && (!/\d/.test(r.quote) && !/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun|today|tomorrow|week|month)/i.test(r.quote) || /not a real date|already passed/.test(r.clarificationQuestion ?? ''))
+/** Answers that can be saved: the question is open, and the answer is a real one. */
+export const usable = (q: Question, answer: string) => q.state === 'open' && !isUnsure(answer) && !answerProblem(q, answer)
+/** The request gives a number of pages and a list that does not fit it. */
+function pageList(p: Project, id: string) {
+  const c = p.contradictions.find(x => x.id === id)
+  if (!c) return null
+  const on = (e: typeof c.evidenceA, category: string) => p.requirements.filter(r => r.category === category && r.messageId === e.messageId && r.start! < e.end && r.end! > e.start)
+  const names = on(c.evidenceB, 'page'), count = on(c.evidenceA, 'page_count')[0]
+  const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+  const wanted = Number(/\d+/.exec(c.evidenceA.quote)?.[0] ?? words.findIndex(w => c.evidenceA.quote.toLowerCase().startsWith(w)))
+  return names.length > 1 && wanted > 0 && !on(c.evidenceB, 'page_count').length ? { count, names, list: c.evidenceB, wanted } : null
+}
+
 export interface Actions {
   startProject(text: string, options?: { projectType?: ProjectType; sample?: boolean }): void
   /** Adds a Deep Check. It is kept with the project, so later replies do not lose it. */
@@ -65,6 +97,10 @@ export interface Actions {
   /** Drops the user's own correction, so the engine's reading shows again. */
   undoCorrection(id: string): void
   removeRequirement(id: string): void
+  /** Turns words that led to no point into a point to ask about. */
+  addFromWords(messageId: string, start: number, end: number): void
+  /** Takes back the last click, but only when nothing else has changed since. */
+  takeBack(before: Project, after: Project): boolean
   resolveContradiction(id: string, choose: 'earlier' | 'later'): void
 
   addReply(text: string): void
@@ -142,9 +178,12 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
     deleteProject: () => set({ project: null, cleared: null }),
     resetProject: () => { const { project } = get(); if (project) set({ project: null, cleared: project }) },
     undoReset: () => { const { cleared } = get(); if (cleared) set({ project: cleared, cleared: null }) },
-    clearAllData: () => { draft.set(null); set({ project: null, cleared: null, storageError: null }); useBrief.persist.clearStorage() },
+    clearAllData: () => { draft.set(null); for (const k of ['briefready.ai', 'briefready.expect']) storage.removeItem(k); set({ project: null, cleared: null, storageError: null }); useBrief.persist.clearStorage() },
 
     correctRequirement: (id, change) => edit(p => {
+      // "ASAP" and "cheap" are not a date or an amount, so nobody can confirm them as they are.
+      const now = p.requirements.find(r => r.id === id)
+      if (!now || (change.status === 'confirmed' && needsValue(now))) return p
       // A missing decision never keeps a quote.
       const patch: Partial<Requirement> = change.status === 'missing' ? { ...change, quote: null, messageId: null, start: null, end: null } : change
       const next = patchReq({ ...p, corrections: { ...p.corrections, [id]: { ...p.corrections[id], needsReview: false, ...patch, detectedBy: 'user' } }, staleIds: p.staleIds.filter(x => x !== id) }, id, { needsReview: false, ...patch, detectedBy: 'user' })
@@ -155,6 +194,13 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       return log(reanalyse({ ...p, corrections }).project, { type: 'corrected', text: `You undid your change to “${p.requirements.find(r => r.id === id)?.title}”`, requirementId: id })
     }),
     removeRequirement: id => edit(p => log(settle({ ...p, removedIds: [...p.removedIds, id], staleIds: p.staleIds.filter(x => x !== id) }), { type: 'corrected', text: `You removed “${p.requirements.find(r => r.id === id)?.title}”`, requirementId: id })),
+    addFromWords: (messageId, start, end) => edit(p => {
+      const quote = p.messages.find(m => m.id === messageId)?.text.slice(start, end), id = `picked:${messageId}:${start}`
+      if (!quote?.trim() || p.requirements.some(r => r.id === id)) return p
+      const r: Requirement = { id, title: quote[0].toUpperCase() + quote.slice(1), category: 'feature', status: 'unclear', description: quote, quote, messageId, start, end, clarificationQuestion: `What exactly do you need here: “${quote.length > 140 ? `${quote.slice(0, 137)}…` : quote}”?`, priority: 'important', relatedIds: [], detectedBy: 'user', needsReview: true }
+      return log(settle({ ...p, removedIds: p.removedIds.filter(x => x !== id), requirements: [...p.requirements, r] }), { type: 'corrected', text: `You added “${r.title}” from the client’s words`, requirementId: id })
+    }),
+    takeBack: (before, after) => { if (get().project !== after) return false; set({ project: before }); return true },
     resolveContradiction: (id, choose) => edit(p => {
       const later = p.alternatives[id]
       const target = id.startsWith('later:') ? p.requirements.find(r => later && id === `later:${r.id}:${later.id}`) : undefined
@@ -163,6 +209,13 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
         const { id: _drop, ...patch } = { ...later, needsReview: false }
         const { [target.id]: _old, ...corrections } = next.corrections
         next = patchReq({ ...next, corrections, overrides: { ...next.overrides, [target.id]: { patch, afterOrder: lastOrder(p), basis: 'client_reply' } } }, target.id, patch)
+      } else if (!target && pageList(p, id)) {
+        // "5 pages: home, about, contact". The names are right either way, so only the number is settled here.
+        const { count, names, list, wanted } = pageList(p, id)!
+        const fix = (r: Requirement, patch: Partial<Requirement>) => { next = patchReq({ ...next, corrections: { ...next.corrections, [r.id]: { ...next.corrections[r.id], ...patch } } }, r.id, patch) }
+        if (choose === 'later') { if (count) fix(count, { title: `Page count: ${names.length} pages`, quote: list.quote, messageId: list.messageId, start: list.start, end: list.end, description: `${names.length} pages`, detectedBy: 'user', status: 'confirmed', needsReview: false }) }
+        else if (wanted > names.length) next = { ...next, questions: [...next.questions, { id: uid('own:q'), requirementId: '', text: `You asked for ${wanted} pages and named ${names.length}. Which other pages do you need?`, type: 'text', priority: 'important', order: Math.max(-1, ...next.questions.map(q => q.order)) + 1, state: 'open' }] }
+        else for (const r of names) fix(r, { status: 'unclear', needsReview: true, clarificationQuestion: `You asked for ${wanted} pages and named ${names.length}. Which ${wanted} do you need first?` })
       } else if (!target) {
         // Two statements in the client's own words. The one not chosen no longer counts as confirmed.
         const c = p.contradictions.find(x => x.id === id)
@@ -183,7 +236,7 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       return settled.length ? withVersion(next, `${messageLabel(m.id, added.messages)}: ${settled.length} point${settled.length > 1 ? 's' : ''} settled`) : next
     }),
     importClientAnswers: answers => edit(p => {
-      const given = answers.flatMap(a => { const q = p.questions.find(x => x.id === a.questionId); return q && q.state === 'open' && !isUnsure(a.answer) ? [{ q, answer: a.answer.trim().replace(/^Something else: /, '') }] : [] })
+      const given = answers.flatMap(a => { const q = p.questions.find(x => x.id === a.questionId), answer = a.answer.trim().replace(/^Something else: /, ''); return q && usable(q, answer) ? [{ q, answer }] : [] })
       if (!given.length) return p
       let text = ''
       const spots = given.map(({ q, answer }) => { text += `${text ? '\n\n' : ''}${q.text}\n`; const start = text.length; text += answer; return { q, answer, start, end: text.length } })
@@ -194,7 +247,23 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
         next = { ...next, questions: next.questions.map(x => (x.id === q.id ? { ...x, state: 'answered', answer } : x)) }
         const r = next.requirements.find(x => x.id === q.requirementId)
         if (!r || q.id.startsWith('dep:') || r.status === 'confirmed') continue
-        const patch: Partial<Requirement> = { status: 'confirmed', quote: answer, description: answer, messageId: m.id, start, end, needsReview: false, ...(q.type === 'yes_no' && answer === 'No' && r.quote && r.category === 'constraint' ? { category: 'exclusion' } : {}) }
+        const kept = q.type === 'yes_no' && !!r.quote && VALUE.has(r.category)
+        if (kept && normal(answer) === 'no') {
+          // "No, that is not the delivery date" settles nothing, so the real question is asked.
+          const ask = NEXT[r.category] ?? `What is right instead of “${r.quote}”?`
+          const gone: Partial<Requirement> = { status: 'missing', quote: null, messageId: null, start: null, end: null, needsReview: false, clarificationQuestion: ask }
+          next = patchReq({ ...next, overrides: { ...next.overrides, [r.id]: { patch: gone, afterOrder: m.order, basis: 'client_answer' } } }, r.id, gone)
+          next = { ...next, questions: [...next.questions.filter(x => x.id !== `next:${r.id}`), { id: `next:${r.id}`, requirementId: r.id, text: ask, type: r.category === 'deadline' ? 'date' : r.category === 'budget' ? 'number' : 'text', priority: r.priority, order: q.order, state: 'open' }] }
+          notes.push({ type: 'resolved', text: `The client said “${r.quote}” is not the ${r.title.toLowerCase()}`, requirementId: r.id, messageId: m.id })
+          continue
+        }
+        if (kept && normal(answer) === 'yes') {
+          const yes: Partial<Requirement> = { status: 'confirmed', needsReview: false }
+          next = patchReq({ ...next, overrides: { ...next.overrides, [r.id]: { patch: yes, afterOrder: m.order, basis: 'client_answer' } } }, r.id, yes)
+          notes.push({ type: 'resolved', text: `The client confirmed “${r.quote}” as the ${r.title.toLowerCase()}`, requirementId: r.id, messageId: m.id })
+          continue
+        }
+        const patch: Partial<Requirement> = { status: 'confirmed', quote: answer, description: answer, messageId: m.id, start, end, needsReview: false, ...(q.type === 'yes_no' && answer === 'No' && r.quote && ['constraint', 'deliverable'].includes(r.category) ? { category: 'exclusion' } : {}) }
         next = patchReq({ ...next, overrides: { ...next.overrides, [r.id]: { patch, afterOrder: m.order, basis: 'client_answer' } } }, r.id, patch)
         notes.push({ type: 'resolved', text: `${messageLabel(m.id, added.messages)} settled “${r.title}”: “${answer}”`, requirementId: r.id, messageId: m.id })
       }
@@ -320,11 +389,14 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       if (state === 'not_required') { if (q) get().removeQuestion(id) }
       else { if (q) edit(p => ({ ...p, questions: p.questions.filter(x => x.id !== id) })); get().addQuestion(node.question, { id, requirementId, priority: state === 'later' ? 'later' : node.priority }) }
     },
-    saveVersion: label => edit(p => withVersion(p, label.trim() || 'Saved draft')),
+    saveVersion: label => edit(p => withVersion(p, label.trim() || 'Saved draft', true)),
     restoreVersion: number => edit(p => {
       const v = p.versions.find(x => x.number === number); if (!v) return p
       const { messageIds, ...draft } = structuredClone(v.snapshot)
-      const back = { ...p, ...draft, archivedMessageIds: p.messages.filter(m => m.kind !== 'change_request' && !messageIds.includes(m.id)).map(m => m.id) }
+      // A change counts as accepted only when the restored draft really has it. Otherwise it can be decided again.
+      const has = (c: Project['scopeChanges'][number]) => draft.requirements.some(r => r.messageId === c.newEvidence.messageId && r.start === c.newEvidence.start)
+      const scopeChanges = p.scopeChanges.map(c => (has(c) ? { ...c, state: 'accepted' as const } : c.state === 'accepted' ? { ...c, state: 'pending' as const } : c))
+      const back = { ...p, ...draft, scopeChanges, archivedMessageIds: p.messages.filter(m => m.kind !== 'change_request' && !messageIds.includes(m.id)).map(m => m.id) }
       return withVersion(log(back, { type: 'restored', text: `Version ${number} restored as a draft. Every message is still in the history.` }), `Restored from version ${number}`)
     }),
   }

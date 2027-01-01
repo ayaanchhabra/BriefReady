@@ -4,7 +4,7 @@ import type { Project } from './types'
 export const WEIGHT = { dealbreaker: 3, important: 2, later: 1 } as const
 /** Requirements touched by an open contradiction cannot count as settled. */
 export function inConflict(r: Requirement, p: Project) {
-  return p.contradictions.some(c => c.state === 'open' && [c.evidenceA, c.evidenceB].some(e => r.messageId === e.messageId && r.start !== null && r.start < e.end && r.end! > e.start))
+  return p.contradictions.some(c => c.state === 'open' && (c.id.startsWith(`later:${r.id}:`) || [c.evidenceA, c.evidenceB].some(e => r.messageId === e.messageId && r.start !== null && r.start < e.end && r.end! > e.start)))
 }
 export function readiness(p: Project) {
   const settled = (r: Requirement) => r.status === 'confirmed' && !r.needsReview && !inConflict(r, p)

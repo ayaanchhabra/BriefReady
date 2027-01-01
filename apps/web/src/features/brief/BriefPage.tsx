@@ -1,6 +1,7 @@
 import { Link } from '@/components/ui/Link'
 import { lazy, Suspense, useState } from 'react'
 import { useBrief, type Project } from '../../store'
+import { useHandover } from '../analysis/handover'
 import { ReadinessDashboard } from '../readiness/Readiness'
 import { RepliesPanel } from '../replies/RepliesPanel'
 import { RiskRadarDrawer } from '../risk-radar/RiskRadar'
@@ -27,7 +28,7 @@ function CopyAndExport({ p }: { p: Project }) {
 }
 function DataControls() {
   const [sure, setSure] = useState(false)
-  return <Card title="Your data"><p className="mb-3 text-sm text-slate-600">This project is saved only in this browser.</p>{sure ? <div className="space-y-2"><p className="text-sm">Delete the messages, brief and history? This cannot be undone.</p><div className="flex gap-2"><Button kind="danger" onClick={() => useBrief.getState().clearAllData()}>Delete everything</Button><Button onClick={() => setSure(false)}>Keep it</Button></div></div> : <Button kind="danger" onClick={() => setSure(true)}>Delete project</Button>}</Card>
+  return <Card title="Your data"><p className="mb-3 text-sm text-slate-600">This project is saved only in this browser.</p>{sure ? <div className="space-y-2"><p className="text-sm">Delete the messages, brief, history and your AI choice? This cannot be undone.</p><div className="flex gap-2"><Button kind="danger" onClick={() => { useHandover.getState().stop(); useHandover.getState().setAlways(false); useBrief.getState().clearAllData() }}>Delete everything</Button><Button onClick={() => setSure(false)}>Keep it</Button></div></div> : <Button kind="danger" onClick={() => setSure(true)}>Delete project</Button>}</Card>
 }
 export function BriefPage() {
   const p = useBrief(s => s.project), storageError = useBrief(s => s.storageError)

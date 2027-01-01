@@ -17,21 +17,43 @@ export function reconcile(p: Project, result: AnalysisResult): { project: Projec
   const aliases = { ...p.aliases }
   const alternatives = { ...p.alternatives }
   const contradictions: Contradiction[] = []
+  const overrides = { ...p.overrides }
   const removed = new Set(p.removedIds)
   const before = new Map(p.requirements.map(r => [r.id, r]))
   const order = (r: Requirement) => p.messages.find(m => m.id === r.messageId)?.order ?? Infinity
+  const changeIds = new Set(p.messages.filter(m => m.kind === 'change_request').map(m => m.id))
+  /** Points like "website.page_count" belong to one kind of project. */
+  const otherType = (id: string) => { const type = /^([a-z_]+)\.[a-z_]+$/i.exec(id)?.[1]; return !!type && type !== result.projectType }
+  const isSettled = (id: string) => overrides[id]?.patch.status === 'confirmed'
   const out = new Map<string, Requirement>()
   const slot = new Map<string, string>()
 
-  const effective = (r: Requirement): Requirement => ({ ...r, ...p.overrides[r.id]?.patch, ...p.corrections[r.id], id: r.id })
-  const found = result.requirements.map(r => guardEvidence(r, p.messages)).sort((a, b) => order(a) - order(b))
+  const effective = (r: Requirement): Requirement => ({ ...r, ...overrides[r.id]?.patch, ...p.corrections[r.id], id: r.id })
+  // Accepted scope changes count like any other statement, so a later reply is compared with them too.
+  const accepted = p.requirements.filter(r => r.messageId && changeIds.has(r.messageId) && !overrides[r.id] && !p.staleIds.includes(r.id) && !result.requirements.some(x => x.id === r.id))
+  const found = [...result.requirements, ...accepted].map(r => guardEvidence(r, p.messages)).sort((a, b) => order(a) - order(b))
 
   for (const r of found.filter(x => x.status !== 'missing')) {
     if (removed.has(r.id)) continue
-    if (!isSingle(r.category)) { out.set(r.id, r); continue }
+    if (!isSingle(r.category)) {
+      // The same thing said again in a later message is not a second point.
+      const same = [...out.values()].find(x => x.category === r.category && x.messageId !== r.messageId && !!r.quote && normal(x.quote) === normal(r.quote))
+      if (!same) { out.set(r.id, r); continue }
+      aliases[r.id] = same.id
+      if (effective(same).status !== 'confirmed' && r.status === 'confirmed') {
+        if (before.get(same.id)?.status !== 'confirmed') notes.push(resolved(r, same.id))
+        out.set(same.id, { ...r, id: same.id })
+      }
+      continue
+    }
 
     const known = aliases[r.id]
-    const currentId = slot.get(r.category)
+    let currentId = slot.get(r.category)
+    if (!currentId) {
+      // An answer from a check-in, or wording both sides approved, is not in this analysis. It still came first.
+      const held = p.requirements.find(x => x.category === r.category && x.id !== (aliases[r.id] ?? r.id) && isSettled(x.id) && !otherType(x.id) && !removed.has(x.id))
+      if (held) { out.set(held.id, held); slot.set(r.category, held.id); currentId = held.id }
+    }
     if (!currentId) {
       const earlier = known ? undefined : p.requirements.find(x => x.category === r.category && x.id !== r.id && !before.has(r.id))
       const id = known ?? earlier?.id ?? r.id
@@ -47,36 +69,38 @@ export function reconcile(p: Project, result: AnalysisResult): { project: Projec
     const current = effective(raw)
     if (raw.messageId === r.messageId) { out.set(r.id, r); continue } // same message: the engine reports these conflicts
     if (current.status !== 'confirmed') {
+      // A newer statement replaces an answer that settled nothing, such as "no, that is not the date".
+      if (overrides[currentId] && order(r) > overrides[currentId].afterOrder) delete overrides[currentId]
       if (r.status !== 'confirmed') { out.set(currentId, { ...r, id: currentId }); aliases[r.id] = currentId; continue }
       if (before.get(currentId)?.status !== 'confirmed') notes.push(resolved(r, currentId))
       aliases[r.id] = currentId
       out.set(currentId, { ...r, id: currentId })
       continue
     }
-    const settledAt = p.overrides[currentId]?.afterOrder ?? order(raw)
+    const settledAt = overrides[currentId]?.afterOrder ?? order(raw)
     if (order(r) <= settledAt || normal(r.quote) === normal(current.quote)) continue
     if (r.status !== 'confirmed') { out.set(r.id, { ...r, needsReview: true }); continue }
 
     const id = `later:${currentId}:${r.id}`
     const old = p.contradictions.find(c => c.id === id)
-    if (current.messageId && current.quote) {
-      contradictions.push(old ?? { id, state: 'open', evidenceA: evidence(current), evidenceB: evidence(r), explanation: `A later message gives a different answer for “${current.title}”. The earlier answer has been kept.` })
-    } else {
-      out.set(r.id, { ...r, status: 'unclear', needsReview: true })
-    }
+    // Wording that both sides approved has no quote from one message, so the wording itself is shown.
+    const first = current.messageId && current.quote ? evidence(current) : { messageId: '', start: 0, end: 0, quote: current.description }
+    contradictions.push(old ?? { id, state: 'open', evidenceA: first, evidenceB: evidence(r), explanation: `A later message gives a different answer for “${current.title}”. The earlier answer has been kept.` })
     alternatives[id] = r
     if (!old) notes.push({ type: 'conflict', text: `${messageLabel(r.messageId, p.messages)} disagrees with “${current.title}”. Nothing was changed.`, requirementId: currentId, messageId: r.messageId! })
   }
 
   for (const r of found.filter(x => x.status === 'missing')) {
     if (removed.has(r.id) || (isSingle(r.category) && slot.has(r.category))) continue
+    // The same decision under another kind of project keeps its answer.
+    const answered = overrides[r.id] ? undefined : p.requirements.find(x => x.category === r.category && x.id !== r.id && otherType(x.id) && isSettled(x.id))
+    if (answered) overrides[r.id] = overrides[answered.id]
     out.set(r.id, r)
   }
   // Items that did not come from this analysis: accepted scope changes, flagged sources and the user's own items.
-  const changeIds = new Set(p.messages.filter(m => m.kind === 'change_request').map(m => m.id))
   for (const r of p.requirements) {
-    if (out.has(r.id) || removed.has(r.id)) continue
-    if ((r.messageId && changeIds.has(r.messageId)) || p.staleIds.includes(r.id) || p.overrides[r.id]?.basis === 'approved' || p.overrides[r.id]?.basis === 'client_answer') out.set(r.id, r)
+    if (out.has(r.id) || removed.has(r.id) || (r.id in aliases && out.has(aliases[r.id])) || otherType(r.id)) continue
+    if (r.id.startsWith('picked:') ? p.messages.some(m => m.id === r.messageId) && !p.archivedMessageIds.includes(r.messageId!) : (r.messageId && changeIds.has(r.messageId)) || p.staleIds.includes(r.id) || overrides[r.id]?.basis === 'approved' || isSettled(r.id)) out.set(r.id, r)
   }
 
   const requirements = [...out.values()].map(effective)
@@ -88,7 +112,7 @@ export function reconcile(p: Project, result: AnalysisResult): { project: Projec
     return { type: 'resolved', text: `${messageLabel(r.messageId, p.messages)} settled “${before.get(id)?.title ?? r.title}”: “${r.quote}”`, requirementId: id, messageId: r.messageId! }
   }
   const project: Project = {
-    ...p, mode: p.mode === 'sample' && result.mode === 'quick' ? 'sample' : result.mode, aliases, alternatives, contradictions, requirements,
+    ...p, mode: p.mode === 'sample' && result.mode === 'quick' ? 'sample' : result.mode, aliases, alternatives, overrides, contradictions, requirements,
     ambiguities: result.ambiguities.map(a => ({ ...a, requirementId: aliases[a.requirementId] ?? a.requirementId })).filter(a => byId.get(a.requirementId)?.status === 'unclear'),
     questions: syncQuestions(p, result.questions.map(q => ({ ...q, requirementId: aliases[q.requirementId] ?? q.requirementId })), requirements),
   }

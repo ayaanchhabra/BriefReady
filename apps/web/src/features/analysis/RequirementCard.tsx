@@ -1,7 +1,8 @@
 import { TO_BE_CONFIRMED, type Priority, type Requirement, type Status } from "@briefready/shared";
 import { useState } from "react";
 import { Badge, Button, Input, Select, StatusBadge, useToast } from "@/components/ui";
-import { messageLabel, useBrief, type Project } from "@/store";
+import { useUndo } from "@/lib/useUndo";
+import { messageLabel, needsValue, useBrief, type Project } from "@/store";
 import { PriorityChip } from "./QuestionCard";
 
 const FOUND_BY = { rules: "Found by our rules", classifier: "Suggested by our classifier", llm: "Suggested by Deep Check", user: "Changed by you" };
@@ -14,7 +15,7 @@ const CATEGORIES: [string, string][] = [
 export function RequirementCard({ p, req, active, onActive, onOpen, onShowSource }: {
   p: Project; req: Requirement; active: boolean; onActive: (id: string) => void; onOpen: (id: string) => void; onShowSource: () => void;
 }) {
-  const toast = useToast();
+  const toast = useToast(), undoable = useUndo();
   const { correctRequirement, undoCorrection, removeRequirement } = useBrief.getState();
   const [draft, setDraft] = useState<{ title: string; category: string; priority: Priority } | null>(null);
   const related = p.requirements.filter((r) => req.relatedIds.includes(r.id));
@@ -23,6 +24,10 @@ export function RequirementCard({ p, req, active, onActive, onOpen, onShowSource
   function setStatus(status: Status) {
     if (status === "confirmed" && !req.quote && p.overrides[req.id]?.basis !== "approved") {
       toast("There is no client quote yet. Log the client's answer below instead.");
+      return;
+    }
+    if (status === "confirmed" && needsValue(req)) {
+      toast(`“${req.quote}” is not ${req.category === "budget" ? "an amount" : "a date"} yet. Log the client's answer below instead.`);
       return;
     }
     correctRequirement(req.id, { status });
@@ -76,7 +81,7 @@ export function RequirementCard({ p, req, active, onActive, onOpen, onShowSource
             <Button key={s} variant="secondary" className="px-2 py-1 text-xs" onClick={() => setStatus(s)}>Mark {s}</Button>
           ))}
           <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => setDraft({ title: req.title, category: req.category, priority: req.priority })}>Edit</Button>
-          <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => removeRequirement(req.id)}>Remove</Button>
+          <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => undoable(`“${req.title}” removed`, () => removeRequirement(req.id))}>Remove</Button>
           {p.corrections[req.id] ? <Button variant="ghost" className="px-2 py-1 text-xs" onClick={() => undoCorrection(req.id)}>Undo my change</Button> : null}
           {req.quote ? <Button variant="ghost" className="px-2 py-1 text-xs lg:hidden" onClick={() => { onActive(req.id); onShowSource(); }}>Show in message</Button> : null}
         </div>

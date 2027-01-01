@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { useUndo } from '@/lib/useUndo'
 import { openQuestions, useBrief, type Project } from '../../store'
 import { buildBrief, TBC, type BriefSection } from './buildBrief'
 import { AddLine, Button, Card, EditableText, StatusBadge } from './kit'
@@ -7,7 +8,7 @@ import { AddLine, Button, Card, EditableText, StatusBadge } from './kit'
 function Section({ s }: { s: BriefSection }) {
   const { editBriefText, resetBriefText, addManualItem, removeManualItem } = useBrief.getState()
   const [adding, setAdding] = useState(false)
-  if (s.key === 'title') return <Card title={s.title}><EditableText className="text-lg font-semibold" label="project title" value={s.items[0]?.text ?? ''} placeholder={TBC} onSave={t => editBriefText('title', t)} /></Card>
+  if (s.key === 'title') return <Card title={s.title}><EditableText className="text-lg font-semibold" label="project title" value={s.items[0]?.text ?? ''} placeholder={TBC} canClear onSave={t => (t ? editBriefText('title', t) : resetBriefText('title'))} /></Card>
   return <Card title={s.title} action={s.canAdd && !adding && <Button kind="quiet" onClick={() => setAdding(true)}><Plus size={16} />Add</Button>}>
     {!s.items.length && <p className="text-sm text-slate-600">{s.key === 'pending' ? 'Nothing is waiting.' : s.key === 'exclusions' ? 'Nothing has been excluded.' : TBC}</p>}
     <ul className="divide-y divide-slate-100">
@@ -28,6 +29,7 @@ function Section({ s }: { s: BriefSection }) {
 }
 function Questions({ p }: { p: Project }) {
   const { editQuestion, moveQuestion, removeQuestion, answerQuestion, addQuestion } = useBrief.getState()
+  const undoable = useUndo()
   const [all, setAll] = useState(false)
   const open = openQuestions(p), shown = all ? open : open.slice(0, 5)
   const NAME = { dealbreaker: 'Before you start', important: 'Before building', later: 'Can wait' }
@@ -40,8 +42,8 @@ function Questions({ p }: { p: Project }) {
         <div className="flex">
           <Button kind="quiet" aria-label={`Move up: ${q.text}`} disabled={at === 0} onClick={() => moveQuestion(q.id, -1)}><ArrowUp size={14} /></Button>
           <Button kind="quiet" aria-label={`Move down: ${q.text}`} disabled={at === group.length - 1} onClick={() => moveQuestion(q.id, 1)}><ArrowDown size={14} /></Button>
-          <Button kind="quiet" title="Hides the question. The requirement stays open until the client’s reply is logged." onClick={() => answerQuestion(q.id, '')}>Mark answered</Button>
-          <Button kind="quiet" aria-label={`Remove: ${q.text}`} onClick={() => removeQuestion(q.id)}><Trash2 size={14} /></Button>
+          <Button kind="quiet" title="Hides the question. The requirement stays open until the client’s reply is logged." onClick={() => undoable('Question marked as answered', () => answerQuestion(q.id, ''))}>Mark answered</Button>
+          <Button kind="quiet" aria-label={`Remove: ${q.text}`} onClick={() => undoable('Question removed', () => removeQuestion(q.id))}><Trash2 size={14} /></Button>
         </div></li>
     })}</ol>
     <AddLine label="Add a question" placeholder="Add your own question" onAdd={t => addQuestion(t)} />

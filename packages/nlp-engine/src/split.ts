@@ -1,6 +1,7 @@
 export interface Clause { text: string; start: number; end: number; }
 
-const BOUNDARY = /[\r\n]+|(?<!\b(?:rs|mr|dr|vs|sq|approx))(?<!^\s*\d+)[.!?\u0964]+(?=\s|$)|[;\u2022]|[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+|,?\s+(?:and|but|aur|lekin)\s+/gimu;
+/** "Between 20,000 and 30,000" is one range, so its "and" does not start a new part. */
+const BOUNDARY = /[\r\n]+|(?<!\b(?:rs|mr|dr|vs|sq|approx))(?<!^\s*\d+)[.!?\u0964]+(?=\s|$)|[;\u2022]|[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+|(?<!\bbetween\s[^\r\n.!?;]{0,30}\d[^\r\n!?;]{0,12}),?\s+(?:and|but|aur|lekin)\s+(?!(?:(?:light|dark|pastel|navy|royal|sky) )?(?:black|white|blue|green|red|yellow|orange|pink|purple|brown|gold|golden|silver|gr[ea]y|cream|beige|maroon|teal)\b)/gimu;
 
 export function split(text: string): Clause[] {
   const clauses: Clause[] = [];

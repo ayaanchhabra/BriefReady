@@ -39,6 +39,7 @@ const WHO = ["The client", "The freelancer"];
 const deadline = item("deadline", "Deadline", "dealbreaker", /\b(?:deadline|due date|launch date)\b/i, "What exact delivery date do you need?", "date");
 const revisions = item("revisions", "Revision limit", "important", /\brevisions?\b/i, "How many rounds of changes are included?", "number", "revision_limit");
 const acceptance = item("acceptance", "Acceptance criteria", "later", /\b(?:approve|sign[- ]off)\b/i, "How will you check that the work is finished?");
+const budget = item("budget", "Budget", "dealbreaker", /\bbudget\b/i, "What is the most you want to spend?", "number");
 const audience = item("audience", "Target audience", "important", /\b(?:audience|for (?:kids|children|students|women|men|teenagers))\b/i, "Who is it for?");
 
 const RUBRICS: Record<ProjectType, Item[]> = {
@@ -51,7 +52,7 @@ const RUBRICS: Record<ProjectType, Item[]> = {
     item("hosting", "Domain and hosting", "important", /\b(?:domain|hosting)\b/i, "Who buys and renews the domain and hosting?", WHO, "domain_hosting"),
     item("design", "Design preference", "important", /\b(?:colou?rs?|styles?|theme|fonts?|minimal)\b/i, "Which look fits best?", ["Clean and simple", "Bold and colourful", "Dark and premium", "Warm and traditional"]),
     item("responsive", "Mobile support", "important", /\b(?:mobiles?|phones?|tablets?)\b/i, "Must it work well on phones?", "yes_no", "mobile_responsive"),
-    deadline, revisions,
+    deadline, budget, revisions,
     item("maintenance", "Maintenance", "later", /\bmaint(?:ain|enance)\b/i, "Do you need updates and support after launch?", "yes_no"),
     acceptance,
   ],
@@ -62,14 +63,14 @@ const RUBRICS: Record<ProjectType, Item[]> = {
     item("storage", "Data storage", "important", /\b(?:database|storage|cloud|save data)\b/i, "Which information must the app save?"),
     item("offline", "Offline use", "important", /\boffline\b/i, "Must it work without internet?", "yes_no"),
     item("deployment", "Store publishing", "important", /\b(?:play store|app store|publish)\b/i, "Who publishes the app in the app store?", WHO),
-    deadline, revisions,
+    deadline, budget, revisions,
     item("notifications", "Notifications", "later", /\bnotifications?\b/i, "Should the app send notifications?", "yes_no"),
     item("permissions", "Permissions", "later", /\b(?:permissions?|camera|gps|location)\b/i, "Does the app need the camera, location or contacts?"),
     acceptance,
   ],
   graphic_design: [
     item("concepts", "Concepts", "dealbreaker", /\b(?:concepts?|options)\b/i, "How many different concepts do you want to see?", "number"),
-    revisions, deadline, audience,
+    revisions, deadline, budget, audience,
     item("brand", "Brand guidelines", "important", /\bbrand/i, "Do you already have brand colours or fonts?", "yes_no"),
     item("formats", "File formats", "important", /\bformats?\b/i, "Which file formats do you need?"),
     item("source", "Editable files", "important", /\b(?:source|editable|working) files?\b/i, "Do you need the editable files?", "yes_no"),
@@ -78,7 +79,7 @@ const RUBRICS: Record<ProjectType, Item[]> = {
   video_editing: [
     item("duration", "Duration", "dealbreaker", /\b(?:length|duration|short|long)\b/i, "How long should the final video be?"),
     item("footage", "Source footage", "dealbreaker", /\b(?:footage|clips?|raw)\b/i, "Who provides the footage?", WHO),
-    deadline, revisions,
+    deadline, budget, revisions,
     item("ratio", "Aspect ratio", "important", NEVER, "Which shape should the video be?", ["Vertical (9:16)", "Wide (16:9)", "Square (1:1)"]),
     item("subtitles", "Subtitles", "important", /\b(?:subtitles?|captions?)\b/i, "Do you need subtitles?", "yes_no"),
     item("style", "Editing style", "important", /\bstyles?\b/i, "Can you share a video with the style you like?"),
@@ -88,14 +89,14 @@ const RUBRICS: Record<ProjectType, Item[]> = {
   content_writing: [
     item("length", "Word count", "dealbreaker", NEVER, "How many words should each piece be?", "number"),
     item("topics", "Topics", "dealbreaker", /\b(?:topics?|about|subject)\b/i, "Which topics should be covered?"),
-    deadline, revisions, audience,
+    deadline, budget, revisions, audience,
     item("tone", "Tone", "important", /\btone\b/i, "How should the writing sound?", ["Friendly", "Formal", "Persuasive"]),
     item("keywords", "Search keywords", "later", /\b(?:seo|keywords?)\b/i, "Are there search keywords to include?", "yes_no"),
   ],
   photography: [
     item("shots", "Number of photos", "dealbreaker", /\b\d+ (?:edited )?(?:photos?|images?|shots)\b/i, "How many edited photos do you need?", "number"),
     item("location", "Location", "dealbreaker", /\b(?:location|venue|studio)\b/i, "Where will the photos be taken?"),
-    deadline,
+    deadline, budget,
     item("editing", "Photo editing", "important", /\bedit/i, "Should the photos be edited?", "yes_no"),
     item("usage", "How the photos are used", "later", /\b(?:print|website|instagram)\b/i, "Where will you use the photos?"),
   ],
@@ -104,11 +105,11 @@ const RUBRICS: Record<ProjectType, Item[]> = {
     item("networks", "Platforms", "dealbreaker", /\b(?:instagram|facebook|linkedin|youtube|twitter)\b/i, "Which platforms should be used?"),
     item("material", "Photos and videos", "important", /\b(?:photos?|videos?|content)\b/i, "Who provides the photos and videos?", WHO, "content_ownership"),
     item("approval", "Post approval", "important", /\bapprov/i, "Must you approve each post before it goes out?", "yes_no"),
-    deadline,
+    deadline, budget,
   ],
   other: [
     item("deliverable", "What you will receive", "dealbreaker", NEVER, "What exactly should be delivered?"),
-    deadline, revisions, acceptance,
+    deadline, budget, revisions, acceptance,
   ],
 };
 

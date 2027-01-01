@@ -15,6 +15,10 @@ const share = (a: Requirement, b: Requirement) => {
 /** "20 lessons" and "30 lessons" are not the same. */
 const numbers = (r: Requirement) => (r.quote?.match(/\d[\d,.]*/g) ?? []).join(' ')
 
+/** "Everything looks good, thanks!" asks for nothing. */
+export const isThanks = (text: string) => /\b(?:thanks?|thank you|looks? (?:good|great|fine|perfect)|sounds good|great|perfect|awesome|approved?|all good|ok(?:ay)?|love it|well done|nice work|happy with)\b/i.test(text)
+  && !/\b(?:add|change|make|need|want|also|but|instead|could|can|remove|replace|move|more|less|new|update|fix|would|should|please|chah?iye|karo)\b/i.test(text)
+
 /** Compares one new message with the agreed scope. Things the message does not mention are never treated as removed. */
 export function compareScope(message: Message, found: Requirement[], agreed: Requirement[]): AcceptedChange[] {
   const said = found.map(r => guardEvidence(r, [message])).filter(r => r.status !== 'missing' && r.messageId === message.id)
@@ -26,6 +30,7 @@ export function compareScope(message: Message, found: Requirement[], agreed: Req
   })
   const live = agreed.filter(a => a.status === 'confirmed')
   if (!said.length) {
+    if (isThanks(message.text)) return []
     const start = message.text.length - message.text.trimStart().length, quote = message.text.trim()
     return [make({ id: `${message.id}:whole`, title: 'Unrecognised request', category: 'other', status: 'unclear', description: '', quote, messageId: message.id, start, end: start + quote.length, clarificationQuestion: 'Could you say exactly what you would like changed?', priority: 'important', relatedIds: [], detectedBy: 'rules', needsReview: true }, 'needs_clarification', 'We could not tell what this asks for.')]
   }
