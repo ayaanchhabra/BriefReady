@@ -10,6 +10,13 @@
   --missing: #6b6b6b;
   font-family: "IBM Plex Sans", system-ui, sans-serif;
 }
+* {
+  box-sizing: border-box;
+}
+/* Without this, the old counts stay on screen when they should be hidden. */
+[hidden] {
+  display: none !important;
+}
 body {
   margin: 0;
   background: var(--paper);
