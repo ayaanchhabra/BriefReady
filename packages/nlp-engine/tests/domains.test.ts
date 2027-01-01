@@ -89,3 +89,10 @@ test("every large type has its own questions, with no repeats", () => {
     expect(run("Hello there", type).questions.length, type).toBe(items.length);
   }
 });
+
+test("\"viral\" is a wish, not a target", () => {
+  const text = "We want a marketing campaign for our new juice. Make it viral.";
+  const { requirements } = analyze([{ id: "m1", kind: "original", order: 0, text, createdAt: "2027-01-01T00:00:00Z" }], {});
+  const r = requirements.find((x) => x.category === "measure")!;
+  expect([r.status, r.quote, text.slice(r.start!, r.end!)]).toEqual(["unclear", "Make it viral", "Make it viral"]);
+});

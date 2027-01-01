@@ -1,7 +1,7 @@
 import type { ProjectType, Status } from "@briefready/shared";
 import { Copy, Filter } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "@/components/ui/Link";
 import { Badge, Button, Card, EmptyState, Select, Tabs, useToast } from "@/components/ui";
 import { TypeOptions } from "@/components/ui/TypeOptions";
 import { ReadinessIndicator } from "@/features/readiness/Readiness";
@@ -19,7 +19,7 @@ export function AnalysisPage() {
   const p = useBrief((s) => s.project);
   if (!p) return (
     <div className="mx-auto max-w-3xl px-4 py-16">
-      <EmptyState title="No analysis yet" body="Paste a client request on the Start page and choose Analyse Request." />
+      <EmptyState title="No analysis yet" body="Paste a client request on the Start page and choose Enter." />
       <Link to="/start" className="mt-4 inline-block text-sm text-accent underline">Go to Start</Link>
     </div>
   );

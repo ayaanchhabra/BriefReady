@@ -11,9 +11,13 @@
     <meta property="og:description" content="See what is clear, unclear and missing in a client's message before work starts." />
     <meta property="og:image" content="https://brief-ready-web-ecru.vercel.app/icon-512.png" />
     <link rel="apple-touch-icon" href="/icon-512.png" />
+    <script>
+      // Sets dark mode before the first paint, so the page does not flash white.
+      try { if (localStorage.getItem("briefready.theme") === "dark") document.documentElement.classList.add("dark"); } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/home.tsx"></script>
   </body>
 </html>

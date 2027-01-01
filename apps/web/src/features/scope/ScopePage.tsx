@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '@/components/ui/Link'
 import { useState } from 'react'
 import type { ScopeChange } from '@briefready/shared'
 import { messageLabel, readiness, useBrief, type AcceptedChange, type Project } from '../../store'

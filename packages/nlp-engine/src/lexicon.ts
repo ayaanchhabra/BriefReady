@@ -42,6 +42,9 @@ export const VAGUE: Vague[] = [
   v("fast|smooth", "constraint", {
     reason: "No speed is given.", question: "How will you check that it is fast enough?", type: "text",
     interpretations: ["Loads in a few seconds", "Feels quick on slow internet"], consequences: ["Disagreement at handover"], decisions: ["Speed target"] }),
+  v("(?:go |going |goes |make (?:it|this|us) )?viral", "measure", {
+    reason: "Nobody can promise it, and no number is given.", question: "Which number would make you happy, such as views, followers or sales?", type: "text",
+    interpretations: ["Many views in a few days", "More followers", "More sales"], consequences: ["Disagreement about whether it worked"], decisions: ["Target number", "How it is counted"] }),
   v("(?:similar to|just like|same as|like) (?:amazon|flipkart|uber|zomato|swiggy|airbnb|instagram|netflix|youtube|myntra)|similar to [\\p{L}\\p{N}]+|[\\p{L}\\p{N}]+ (?:jaisa|jaisi|jaise)", "constraint", {
     reason: "A large product has far more parts than a first version needs.", question: "Which exact parts do you want to be similar?", type: "text",
     interpretations: ["The look only", "Some of the features", "Most of the features"], consequences: ["The project may become very large"], decisions: ["Feature list", "Design"] }),

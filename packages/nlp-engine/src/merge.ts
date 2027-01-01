@@ -31,9 +31,11 @@ export function merge(local: AnalysisResult, llm: DeepResult, corrections: Recor
     r.clarificationQuestion ??= question ?? "What exactly do you mean by \u201C" + r.quote + "\u201D?";
   };
 
+  // The AI sometimes uses another name for a question that our own list already asks.
+  const TWIN: Record<string, string> = { platforms: "channels", channels: "platforms", deadline: "timeline", timeline: "deadline" };
   for (const found of llm.requirements) {
     if (found.status === "missing") {
-      if (found.clarificationQuestion && !out.some((r) => r.category === found.category || r.title.toLowerCase() === found.title.toLowerCase())) out.push({ ...found, quote: null, messageId: null, start: null, end: null, detectedBy: "llm" });
+      if (found.clarificationQuestion && !out.some((r) => r.category === found.category || r.category === TWIN[found.category] || r.title.toLowerCase() === found.title.toLowerCase())) out.push({ ...found, quote: null, messageId: null, start: null, end: null, detectedBy: "llm" });
       continue;
     }
     const at = find(found, messages);
