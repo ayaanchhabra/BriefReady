@@ -5,7 +5,8 @@ export type DeepResult = { requirements: Requirement[]; ambiguities: Ambiguity[]
 const CATEGORIES = [
   "deliverable", "feature", "page", "page_count", "content", "design", "deadline", "budget", "objective", "acceptance",
   "client_responsibility", "freelancer_responsibility", "constraint", "exclusion", "revision_limit", "content_ownership",
-  "domain_hosting", "maintenance", "mobile_responsive", "audience", "formats", "platforms", "duration", "other",
+  "domain_hosting", "maintenance", "mobile_responsive", "audience", "formats", "platforms", "duration",
+  "timeline", "phases", "location", "approvals", "funding", "land", "data", "safety", "measure", "approver", "other",
 ];
 const text = { type: "string" };
 const list = { type: "array", items: text };

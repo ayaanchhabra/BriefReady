@@ -1,7 +1,7 @@
 {
   "date": "2027-01-01",
-  "testMessages": 28,
-  "testParts": 143,
+  "testMessages": 49,
+  "testParts": 236,
   "data": "synthetic",
   "classifierOn": false,
   "llm": "Not measured. Add GROQ_API_KEY to .env and run this again.",
@@ -9,22 +9,22 @@
     {
       "engine": "Our rules",
       "confirmedPrecision": 100,
-      "confirmedRecall": 59.3,
-      "unclearPrecision": 40,
-      "unclearRecall": 85.7,
-      "missingFound": 87.5,
+      "confirmedRecall": 74.6,
+      "unclearPrecision": 51.2,
+      "unclearRecall": 90.9,
+      "missingFound": 83.7,
       "invented": 2,
-      "averageMs": 0.6
+      "averageMs": 6.2
     },
     {
       "engine": "Our rules + classifier",
       "confirmedPrecision": 100,
-      "confirmedRecall": 62.8,
-      "unclearPrecision": 37.5,
-      "unclearRecall": 85.7,
-      "missingFound": 87.5,
+      "confirmedRecall": 77.2,
+      "unclearPrecision": 47.7,
+      "unclearRecall": 90.9,
+      "missingFound": 83.7,
       "invented": 2,
-      "averageMs": 0.5
+      "averageMs": 1.5
     }
   ]
 }

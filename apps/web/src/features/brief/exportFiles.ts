@@ -1,13 +1,13 @@
 import type { Project } from '../../store/logic/types'
 import { buildBrief, TBC, type BriefSection } from './buildBrief'
-import { GROUPS, lineFor } from './exportText'
+import { groupsOf, lineFor } from './exportText'
 
 const none = (s: BriefSection) => (s.key === 'pending' ? 'Nothing is waiting' : s.key === 'questions' ? 'No open questions' : s.key === 'exclusions' ? 'Nothing has been excluded' : TBC)
 type Line = { text: string; sub?: string }
 function pages(p: Project): { title: string; lines: Line[] }[] {
   return [
     ...buildBrief(p).sections.map(s => ({ title: s.title, lines: s.items.length ? s.items.map((i): Line => ({ text: lineFor(i), sub: i.quote && i.status === 'confirmed' ? `${i.source}: “${i.quote}”` : undefined })) : [{ text: none(s) }] })),
-    ...GROUPS.filter(([g]) => g !== 'clarification').map(([g, title]) => ({ title: `Checklist: ${title}`, lines: p.checklist.filter(i => i.group === g).map(i => ({ text: `[${i.done ? 'x' : ' '}] ${i.text}${i.proposed ? ' (proposed, not agreed yet)' : ''}` })) })).filter(s => s.lines.length),
+    ...groupsOf(p).filter(([g]) => g !== 'clarification').map(([g, title]) => ({ title: `Checklist: ${title}`, lines: p.checklist.filter(i => i.group === g).map(i => ({ text: `[${i.done ? 'x' : ' '}] ${i.text}${i.proposed ? ' (proposed, not agreed yet)' : ''}` })) })).filter(s => s.lines.length),
   ]
 }
 const save = (blob: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000) }

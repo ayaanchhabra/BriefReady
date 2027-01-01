@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import type { Dispute } from './templates';
 
-interface Props { disputes: Dispute[]; isAdded: (question: string) => boolean; onAddQuestion: (requirementId: string, question: string) => void }
+interface Props { worker: string; disputes: Dispute[]; isAdded: (question: string) => boolean; onAddQuestion: (requirementId: string, question: string) => void }
 
-export default function Disputes({ disputes, isAdded, onAddQuestion }: Props) {
+export default function Disputes({ worker, disputes, isAdded, onAddQuestion }: Props) {
   const [copied, setCopied] = useState('');
   const list = disputes.filter(d => isAdded(d.question)).map(d => d.question).join('\n');
 
@@ -24,7 +24,7 @@ export default function Disputes({ disputes, isAdded, onAddQuestion }: Props) {
           <div className="mt-3 space-y-2">
             <p className="text-sm font-semibold text-amber-700">Hypothetical example</p>
             <p className="mr-8 rounded-lg bg-slate-100 p-3">Client: {d.client}</p>
-            <p className="ml-8 rounded-lg bg-accent/15 p-3">Freelancer: {d.freelancer}</p>
+            <p className="ml-8 rounded-lg bg-accent/15 p-3">{worker}: {d.freelancer}</p>
             {d.related && <p><strong>Related point:</strong> {d.related}</p>}
             <p><strong>Why it happens:</strong> {d.cause}</p>
             <p><strong>What could follow:</strong> {d.consequence}</p>

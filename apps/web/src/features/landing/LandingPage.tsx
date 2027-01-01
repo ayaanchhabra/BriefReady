@@ -1,13 +1,12 @@
-import { PROJECT_TYPE_LABELS, SAMPLE_REQUESTS, type ProjectType } from "@briefready/shared";
+import { SAMPLE_REQUESTS, type ProjectType } from "@briefready/shared";
 import { AlertTriangle, Globe } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Badge, Button, Card, ErrorState, Modal, Select } from "@/components/ui";
+import { TypeOptions } from "@/components/ui/TypeOptions";
 import { needsAi } from "@/features/analysis/askDeepCheck";
 import { useBrief } from "@/store";
 import { LiveRequestInput } from "./LiveRequestInput";
-
-const TYPES = Object.entries(PROJECT_TYPE_LABELS) as [ProjectType, string][];
 
 export function LandingPage() {
   const navigate = useNavigate();
@@ -120,11 +119,7 @@ export function LandingPage() {
               onChange={(e) => setProjectType(e.target.value as ProjectType | "auto")}
             >
               <option value="auto">Detect automatically</option>
-              {TYPES.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
+              <TypeOptions />
             </Select>
           </label>
           <Link to="/extension" className="inline-flex items-center gap-2 text-sm text-muted hover:text-ink">

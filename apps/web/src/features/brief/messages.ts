@@ -19,7 +19,7 @@ export function draftMessage(p: Project, purpose: Purpose, tone: Tone): string {
   const list = (s: string[]) => s.map((x, i) => (tone === 'whatsapp' ? `• ${x}` : `${i + 1}. ${x}`)).join('\n')
   const qs = openQuestions(p).slice(0, 5).map(q => q.text)
   const agreed = brief.sections.filter(s => ['deliverables', 'functionality', 'client', 'scope', 'design', 'exclusions'].includes(s.key)).flatMap(s => s.items.filter(i => i.status === 'confirmed').map(i => i.text))
-  const deadline = brief.sections.find(s => s.key === 'deadline')!.items.find(i => i.status === 'confirmed')?.text
+  const deadline = brief.sections.find(s => s.key === 'deadline')!.items.find(i => i.status === 'confirmed' && !i.key.includes(':start_date:'))?.text
   const changes = p.scopeChanges.filter(c => ['pending', 'discuss'].includes(c.state))
   const waiting = [...p.decisions.filter(d => d.finalWording && d.approvedBy.length < 2).map(d => `${p.requirements.find(r => r.id === d.requirementId)?.title}: ${d.finalWording}`), ...p.checklist.filter(i => i.proposed).map(i => i.text)]
   const tests = p.checklist.filter(i => i.group === 'acceptance' && !i.proposed).map(i => i.text)

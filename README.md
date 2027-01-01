@@ -8,6 +8,7 @@ Live site: https://brief-ready-web-ecru.vercel.app
 
 ## What it does
 
+- Knows 28 kinds of project, from a logo to urban planning, hospitals, factories, marketing campaigns and company software. Each kind has its own questions, in `packages/nlp-engine/src/domains.ts` and `rubrics.ts`.
 - **Home** explains BriefReady with simple drawings. **Start** is where you paste the client's message. The other pages open together after that. Removing the message resets them, with an Undo.
 - **Analysis** reads the request in your browser. Every confirmed point has an exact quote. Anything else says "To be confirmed".
 - **Deep Check** (optional) asks an AI model on Groq for a deeper reading. The site offers it by itself when something is unclear, and sends nothing before you agree. You can choose to always allow it, and turn that off again. Points that only the AI found stay Unclear until you check them.

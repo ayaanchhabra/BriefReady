@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ProjectType, Requirement } from '@briefready/shared';
+import { isDomain, type ProjectType, type Requirement } from '@briefready/shared';
 import { countIn, type Block } from './buildModel';
 
 const frame = 'rounded-lg border-2 border-slate-400 bg-white text-slate-900';
@@ -13,6 +13,7 @@ export default function Preview({ type, blocks, onSelect }: { type: ProjectType;
   const part = (r: Requirement, text = r.title) => <button key={r.id} type="button" className={`${slot} text-left hover:bg-slate-100`} onClick={() => onSelect(r.id)}>{text}</button>;
 
   if (type === 'website' || type === 'mobile_app') return <Screens type={type} real={real} onSelect={onSelect} />;
+  if (isDomain(type)) return <Plan real={real} part={part} />;
   const made = all('deliverable');
   if (!made.length) return null;
 
@@ -45,6 +46,28 @@ export default function Preview({ type, blocks, onSelect }: { type: ProjectType;
         {(n ?? 0) > 12 && <p className="text-sm">Showing 12 of {n}.</p>}
       </div>;
     })}
+  </div>;
+}
+
+/** One page for a large project: what, where, how big, and the road from start to finish. */
+function Plan({ real, part }: { real: Block[]; part: (r: Requirement, text?: string) => React.ReactNode }) {
+  const of = (test: (category: string) => boolean) => real.filter(b => test(b.req.category)).map(b => b.req);
+  const said = (r: Requirement) => part(r, r.quote ?? r.description);
+  const list = (title: string, items: Requirement[], empty: string) => <div><h4 className="mb-2 text-sm font-medium">{title}</h4><div className="flex flex-wrap gap-2">{items.length ? items.map(said) : <span className={slot}>{empty}: to be confirmed</span>}</div></div>;
+  const phases = of(c => c === 'phases')[0], n = Math.min(countIn(phases?.quote ?? phases?.description) ?? 1, 6);
+  const start = of(c => c === 'start_date')[0], end = of(c => c === 'timeline' || c === 'deadline');
+  return <div className={`${frame} space-y-5 p-4`}>
+    <h3 className="font-semibold">Project plan</h3>
+    {list('What will be made', of(c => c === 'deliverable'), 'The main result')}
+    <div className="grid gap-5 sm:grid-cols-2">{list('Place', of(c => c === 'location'), 'Place')}{list('Size', of(c => c.startsWith('size_')), 'Size')}</div>
+    {list('What it includes', of(c => c === 'feature'), 'Parts')}
+    <div><h4 className="mb-2 text-sm font-medium">From start to finish</h4>
+      <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-stretch">
+        <li className={slot}>Start: {start ? said(start) : 'to be confirmed'}</li>
+        {Array.from({ length: n }, (_, i) => <li key={i} className={`${slot} flex-1`}>{phases ? `Phase ${i + 1}: work to be confirmed` : 'Phases: to be confirmed'}</li>)}
+        <li className={slot}>Finish: {end.length ? end.map(said) : 'to be confirmed'}</li>
+      </ol>
+    </div>
   </div>;
 }
 

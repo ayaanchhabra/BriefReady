@@ -1,8 +1,11 @@
 import { analyze } from "@briefready/nlp-engine";
+import { PROJECT_TYPE_GROUPS, PROJECT_TYPE_LABELS, type ProjectType } from "@briefready/shared";
 import { beforeEach, expect, test } from "vitest";
 import { buildBrief } from "../src/features/brief/buildBrief";
 import { everythingText } from "../src/features/brief/exportText";
 import { draftMessage, PURPOSES, type Purpose } from "../src/features/brief/messages";
+import { buildDisputes } from "../src/features/disputes/templates";
+import { buildScenarios } from "../src/features/expectations/scenarios";
 import { configureStore, openQuestions, useBrief } from "../src/store";
 import { findRisks } from "../src/store/logic/risks";
 
@@ -169,4 +172,28 @@ test("removing the message resets the project, and it can be undone until a new 
   s().resetProject();
   s().clearAllData();
   expect(s().cleared).toBeNull();
+});
+
+test("a large project gets its own brief, risks and scope check", () => {
+  s().startProject("Build a 200 bed hospital in Pune with a pharmacy. Finish within 4 years. You will select the machines.");
+  const { sections } = buildBrief(p());
+  expect(sections.find((x) => x.key === "freelancer")!.title).toBe("Project team responsibilities");
+  expect(section("deadline")).toEqual(["Project length: within 4 years"]);
+  expect(section("scope")).toEqual(expect.arrayContaining(["Beds: 200 bed", "Location: Pune"]));
+  expect(everythingText(p(), "text")).not.toMatch(/freelancer/i);
+  expect(findRisks(p()).some((r) => r.title === "Permits and approvals")).toBe(true);
+  expect(buildDisputes(p()).map((d) => d.key)).toEqual(expect.arrayContaining(["approvals"]));
+  s().agreeScope();
+  s().checkScopeChange("We need 300 beds. Also build a warehouse.");
+  expect(p().scopeChanges.map((c) => [c.newEvidence.quote, c.type])).toEqual([["300 beds", "modified"], ["warehouse", "needs_clarification"]]);
+});
+
+test("every kind of project works on every page", () => {
+  for (const type of Object.keys(PROJECT_TYPE_LABELS) as ProjectType[]) {
+    s().startProject("We need help with this. Budget is 5 lakh.", { projectType: type });
+    expect(PROJECT_TYPE_GROUPS.flatMap(([, types]) => types).filter((t) => t === type), type).toHaveLength(1);
+    expect(buildScenarios(p()).length, type).toBeGreaterThan(0);
+    expect(buildDisputes(p()).length, type).toBeGreaterThan(1);
+    expect(quotesHold()).toBe(true);
+  }
 });

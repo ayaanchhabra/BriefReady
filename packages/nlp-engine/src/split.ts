@@ -1,6 +1,6 @@
 export interface Clause { text: string; start: number; end: number; }
 
-const BOUNDARY = /[\r\n]+|(?<!\b(?:rs|mr|dr|vs))(?<!^\s*\d+)[.!?\u0964]+(?=\s|$)|[;\u2022]|[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+|,?\s+(?:and|but|aur|lekin)\s+/gimu;
+const BOUNDARY = /[\r\n]+|(?<!\b(?:rs|mr|dr|vs|sq|approx))(?<!^\s*\d+)[.!?\u0964]+(?=\s|$)|[;\u2022]|[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]+|,?\s+(?:and|but|aur|lekin)\s+/gimu;
 
 export function split(text: string): Clause[] {
   const clauses: Clause[] = [];

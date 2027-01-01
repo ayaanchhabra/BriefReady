@@ -1,10 +1,10 @@
-import type { ChecklistItem } from '@briefready/shared'
+import { workerName, type ChecklistItem } from '@briefready/shared'
 import type { Project } from '../../store/logic/types'
 import { openQuestions } from '../../store/logic/reconcile'
 import { buildBrief, TBC, type Brief } from './buildBrief'
 
 export type Format = 'text' | 'markdown'
-export const GROUPS: [ChecklistItem['group'], string][] = [['freelancer', 'Freelancer tasks'], ['client', 'Client responsibilities'], ['clarification', 'Waiting for an answer'], ['acceptance', 'Acceptance tests']]
+export const groupsOf = (p: Project): [ChecklistItem['group'], string][] => [['freelancer', `${workerName(p.projectType)} tasks`], ['client', 'Client responsibilities'], ['clarification', 'Waiting for an answer'], ['acceptance', 'Acceptance tests']]
 export const lineFor = (i: Brief['sections'][number]['items'][number]) => `${i.text}${i.edited ? ' (Added by you)' : ''}`
 
 export function briefText(p: Project, f: Format) {
@@ -17,7 +17,7 @@ export function briefText(p: Project, f: Format) {
   })].join('\n\n')
 }
 export function checklistText(p: Project, f: Format) {
-  return GROUPS.map(([g, title]) => {
+  return groupsOf(p).map(([g, title]) => {
     const items = p.checklist.filter(i => i.group === g)
     return `${f === 'markdown' ? `## ${title}\n` : title.toUpperCase()}\n${items.length ? items.map(i => `${f === 'markdown' ? '- ' : ''}[${i.done ? 'x' : ' '}] ${i.text}${i.proposed ? ' (proposed, not agreed yet)' : ''}`).join('\n') : 'Nothing here yet'}`
   }).join('\n\n')

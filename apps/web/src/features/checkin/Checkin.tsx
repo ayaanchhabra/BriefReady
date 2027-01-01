@@ -54,7 +54,7 @@ function ClientForm({ questions }: { questions: Question[] }) {
         const type = (v: string) => setTyped(a => ({ ...a, [q.id]: v }));
         return (
           <fieldset key={q.id} className="rounded-lg border border-slate-300 p-4">
-            <legend className="font-semibold">{q.text}</legend>
+            <legend className="float-left mb-2 w-full font-semibold">{q.text}</legend>
             {q.type === 'dropdown' ? (
               <select className={field} aria-label={q.text} value={picked[q.id] ?? ''} onChange={e => pick(e.target.value)}>
                 <option value="">Choose one</option>
