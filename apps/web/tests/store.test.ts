@@ -148,3 +148,10 @@ test("a Deep Check stays after a reply, waits for review, and keeps exclusions",
   expect(section("exclusions")).toHaveLength(1);
   expect(section("functionality").join()).not.toMatch(/payment/i);
 });
+
+test("taking out something that was still unclear is shown as a removal", () => {
+  s().startProject("Need a website. Maybe online payments later.");
+  s().agreeScope();
+  s().checkScopeChange("No online payments.");
+  expect(p().scopeChanges.map((c) => c.type)).toEqual(["removed"]);
+});

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-31",
+  "date": "2027-01-01",
   "testMessages": 28,
   "testParts": 143,
   "data": "synthetic",
@@ -14,7 +14,7 @@
       "unclearRecall": 85.7,
       "missingFound": 87.5,
       "invented": 2,
-      "averageMs": 0.7
+      "averageMs": 0.6
     },
     {
       "engine": "Our rules + classifier",
@@ -24,7 +24,7 @@
       "unclearRecall": 85.7,
       "missingFound": 87.5,
       "invented": 2,
-      "averageMs": 0.7
+      "averageMs": 0.5
     }
   ]
 }

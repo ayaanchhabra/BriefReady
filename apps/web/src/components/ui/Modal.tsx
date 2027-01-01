@@ -25,7 +25,7 @@ export function Modal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-      <button className="absolute inset-0 bg-ink/40" aria-label="Close dialog" onClick={onClose} />
+      <button className="absolute inset-0 bg-[#000]/50" aria-label="Close dialog" onClick={onClose} />
       <div className="relative z-10 w-full max-w-lg rounded-2xl border border-line bg-[var(--card)] p-5 shadow-lift">
         <div className="mb-3 flex items-start justify-between gap-3">
           <h2 id="modal-title" className="font-display text-xl">

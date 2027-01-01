@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { encode, readHash, type Question, type Reply } from './link';
 
-const page = 'mx-auto max-w-xl space-y-4 p-4 text-left text-slate-900 dark:text-slate-100';
-const button = 'rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-40';
+const page = 'mx-auto max-w-xl space-y-4 p-4 text-left text-slate-900';
+const button = 'rounded-lg bg-strong px-4 py-2 font-semibold text-[#fff] disabled:opacity-40';
 const field = 'mt-2 w-full rounded border border-slate-400 bg-transparent p-2';
 const OTHER = 'Something else';
 
@@ -33,12 +33,12 @@ function ClientForm({ questions }: { questions: Question[] }) {
     const link = makeLink('a', sent);
     return (
       <main className={page}>
-        <h1 className="text-2xl font-bold">Now send your answers back</h1>
+        <h1 className="font-display text-3xl">Now send your answers back</h1>
         <p>They are not sent automatically. Copy one of these and send it to the person who asked.</p>
         <p className="whitespace-pre-wrap rounded border border-slate-400 p-3">{asText(sent)}</p>
         <Copy label="Copy reply text" value={asText(sent)} />
         <Copy label="Copy return link" value={link} />
-        <p className="break-all text-sm">{link}</p>
+        <p className="max-h-24 overflow-y-auto break-all rounded-lg border border-slate-300 p-3 text-sm">{link}</p>
       </main>
     );
   }
@@ -46,14 +46,14 @@ function ClientForm({ questions }: { questions: Question[] }) {
   const inputType = { date: 'date', number: 'number' } as Record<string, string>;
   return (
     <main className={page}>
-      <h1 className="text-2xl font-bold">A few questions about your project</h1>
+      <h1 className="font-display text-3xl">A few questions about your project</h1>
       {questions.map(q => {
         const choices = q.type === 'yes_no' ? ['Yes', 'No'] : q.options;
         const isChoice = q.type === 'single' || q.type === 'dropdown' || q.type === 'yes_no';
         const pick = (v: string) => setPicked(a => ({ ...a, [q.id]: v }));
         const type = (v: string) => setTyped(a => ({ ...a, [q.id]: v }));
         return (
-          <fieldset key={q.id} className="rounded-lg border border-slate-300 p-4 dark:border-slate-600">
+          <fieldset key={q.id} className="rounded-lg border border-slate-300 p-4">
             <legend className="font-semibold">{q.text}</legend>
             {q.type === 'dropdown' ? (
               <select className={field} aria-label={q.text} value={picked[q.id] ?? ''} onChange={e => pick(e.target.value)}>
@@ -97,7 +97,7 @@ export default function Checkin({ questions, matches, onImport }: Props) {
   if (data.kind === 'ask') return <ClientForm key={hash} questions={data.questions} />;
   if (data.kind === 'reply') return (
     <main className={page}>
-      <h1 className="text-2xl font-bold">Client’s answers</h1>
+      <h1 className="font-display text-3xl">Client’s answers</h1>
       <p>Check these with your client. A link can be edited by anyone who has it.</p>
       <p className="whitespace-pre-wrap">{asText(data.replies)}</p>
       <Copy label="Copy answers" value={asText(data.replies)} />
@@ -112,11 +112,11 @@ export default function Checkin({ questions, matches, onImport }: Props) {
   const link = makeLink('q', questions.map(({ id, text, type, options }) => ({ id, text, type, options })));
   return (
     <main className={page}>
-      <h1 className="text-2xl font-bold">Client check-in</h1>
+      <h1 className="font-display text-3xl">Client check-in</h1>
       <p>Anyone with this link can read the questions. It is not encrypted, has no sign-in and does not expire.</p>
-      {link.length <= 1800 ? <div className="inline-block bg-white p-4"><QRCodeSVG value={link} size={256} /></div> : <p>Too many questions for a QR code. Send the link instead.</p>}
-      <p className="break-all text-sm">{link}</p>
-      <Copy label="Copy link" value={link} />
+      {link.length <= 1800 ? <div className="w-fit rounded-lg bg-[#fff] p-4"><QRCodeSVG value={link} size={256} /></div> : <p>Too many questions for a QR code. Send the link instead.</p>}
+      <p className="max-h-24 overflow-y-auto break-all rounded-lg border border-slate-300 p-3 text-sm">{link}</p>
+      <p><Copy label="Copy link" value={link} /></p>
       <label className="block">Got a return link back? Paste it here.
         <input className={field} value={pasted} onChange={e => setPasted(e.target.value)} />
       </label>

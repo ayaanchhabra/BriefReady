@@ -16,8 +16,8 @@ const button = 'rounded-lg border border-slate-400 px-3 py-1.5 text-sm';
 
 const NoProject = () => (
   <main className="mx-auto max-w-2xl space-y-3 p-4">
-    <h1 className="text-2xl font-bold">No project yet</h1>
-    <p>Paste a client request on the <Link className="underline" to="/">home page</Link> first.</p>
+    <h1 className="font-display text-3xl">No project yet</h1>
+    <p>Paste a client request on the <Link className="underline" to="/start">Start page</Link> first.</p>
   </main>
 );
 
@@ -30,8 +30,7 @@ function BuildPage() {
     <main className="space-y-8 pb-8">
       <LiteralBuild type={p.projectType} requirements={p.requirements} messages={p.messages} approvedIds={approved} />
       <VisualResolver key={p.id} initial={look} onChange={parts => useBrief.getState().setLook(parts)} />
-      <section className="mx-auto max-w-5xl rounded-2xl bg-slate-50 p-4 text-slate-900">
-        <h2 className="mb-3 text-2xl font-bold">Decisions behind each feature</h2>
+      <section className="mx-auto max-w-5xl px-4">
         <Suspense fallback={<p role="status">Loading the map…</p>}><DependencyGraph /></Suspense>
       </section>
     </main>

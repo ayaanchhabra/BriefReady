@@ -6,7 +6,7 @@ import { Check, CircleDashed, CircleHelp, PencilLine, X } from 'lucide-react'
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ')
 type Kind = 'primary' | 'plain' | 'quiet' | 'danger'
 const KIND: Record<Kind, string> = {
-  primary: 'bg-slate-900 text-white hover:bg-slate-700', plain: 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50',
+  primary: 'bg-strong text-[#fff] hover:opacity-90', plain: 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50',
   quiet: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900', danger: 'border border-red-300 bg-white text-red-700 hover:bg-red-50',
 }
 export const Button = ({ kind = 'plain', className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: Kind }) =>
@@ -48,7 +48,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
 export function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId()
   useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal(); if (!open && d.open) d.close() }, [open])
-  return <dialog ref={ref} aria-labelledby={id} onClose={onClose} onClick={e => { if (e.target === ref.current) onClose() }} className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-lg overflow-y-auto bg-white p-0 backdrop:bg-slate-900/40">
+  return <dialog ref={ref} aria-labelledby={id} onClose={onClose} onClick={e => { if (e.target === ref.current) onClose() }} className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-lg overflow-y-auto bg-white p-0 text-ink backdrop:bg-[#000]/50">
     <div className="p-5"><div className="mb-4 flex items-center justify-between gap-3"><h2 id={id} className="text-lg font-semibold">{title}</h2><Button kind="quiet" aria-label="Close" onClick={onClose}><X size={18} /></Button></div>{open && children}</div>
   </dialog>
 }

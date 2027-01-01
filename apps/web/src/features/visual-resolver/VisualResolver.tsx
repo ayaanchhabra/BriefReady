@@ -20,8 +20,8 @@ export default function VisualResolver({ initial = [], onChange }: { initial?: P
   const list = approved.map(p => `${p.aspect}: ${p.value}`).join('\n');
 
   return (
-    <section className="mx-auto max-w-3xl space-y-4 p-4 text-left text-slate-900 dark:text-slate-100">
-      <h2 className="text-3xl font-bold">Choose the look</h2>
+    <section className="mx-auto max-w-5xl space-y-4 p-4 text-left text-slate-900">
+      <h2 className="font-display text-3xl">Choose the look</h2>
       <p>Try a style, change any part, then approve only the parts you like. Nothing is agreed until you approve it, together with your client.</p>
       <div className="flex flex-wrap gap-2">
         {Object.keys(templates).map(name => (
@@ -44,13 +44,13 @@ export default function VisualResolver({ initial = [], onChange }: { initial?: P
       {aspects.map(a => {
         const done = approved.some(p => p.aspect === a);
         return (
-          <div key={a} className="flex flex-wrap items-center gap-2 border-b border-slate-300 pb-3 dark:border-slate-600">
+          <div key={a} className="flex flex-wrap items-center gap-2 border-b border-slate-300 pb-3">
             <label className="w-28 capitalize" htmlFor={`v-${a}`}>{a}</label>
             <select id={`v-${a}`} className={control} value={choices[a]} onChange={e => { setChoices({ ...choices, [a]: e.target.value }); unapprove(a); }}>
               {[...Object.keys(options[a]), OWN].map(o => <option key={o} className="text-black">{o}</option>)}
             </select>
             {choices[a] === OWN && <input className={control} aria-label={`Describe your ${a}`} placeholder="Describe it" maxLength={200} value={own[a] ?? ''} onChange={e => { setOwn({ ...own, [a]: e.target.value }); unapprove(a); }} />}
-            <button className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-40" disabled={!done && !valueOf(a)}
+            <button className="rounded-lg bg-strong px-4 py-2 font-semibold text-[#fff] disabled:opacity-40" disabled={!done && !valueOf(a)}
               onClick={() => done ? unapprove(a) : save([...approved, { aspect: a, value: valueOf(a) }])}>
               {done ? 'Undo approval' : 'Approve'}
             </button>

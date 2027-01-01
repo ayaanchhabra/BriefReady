@@ -7,12 +7,15 @@
   --paper: #f6f3ee;
   --muted: #6b655c;
   --line: #e4ddd3;
-  --accent: #c45c26;
-  --confirmed: #1f7a4d;
-  --unclear: #c4841d;
-  --missing: #6b6b6b;
+  --accent: #a04212;
+  --accent-strong: #b04a16;
+  --confirmed: #17633d;
+  --unclear: #85530a;
+  --amber: #c4841d;
+  --missing: #595959;
   --card: #fffdf9;
   --danger: #b42318;
+  color-scheme: light;
 }
 
 .dark {
@@ -20,12 +23,53 @@
   --paper: #141311;
   --muted: #b4ada2;
   --line: #2c2a26;
-  --accent: #e07a45;
-  --confirmed: #4caf7a;
+  --accent: #ee8a55;
+  --accent-strong: #b04a16;
+  --confirmed: #5cc08a;
   --unclear: #e0a84a;
-  --missing: #9a9a9a;
+  --amber: #e0a84a;
+  --missing: #ababab;
   --card: #1c1b18;
   --danger: #f97066;
+  color-scheme: dark;
+}
+
+/* Every page uses these names, so one set of colours fits light and dark. */
+:root {
+  --color-white: var(--card);
+  --color-slate-50: color-mix(in srgb, var(--line) 35%, var(--card));
+  --color-slate-100: color-mix(in srgb, var(--line) 60%, var(--card));
+  --color-slate-200: var(--line);
+  --color-slate-300: color-mix(in srgb, var(--muted) 35%, var(--line));
+  --color-slate-400: color-mix(in srgb, var(--muted) 70%, var(--line));
+  --color-slate-500: var(--muted);
+  --color-slate-600: var(--muted);
+  --color-slate-700: var(--ink);
+  --color-slate-800: var(--ink);
+  --color-slate-900: var(--ink);
+  --color-amber-50: color-mix(in srgb, var(--unclear) 12%, var(--card));
+  --color-amber-300: var(--amber);
+  --color-amber-600: var(--amber);
+  --color-amber-700: var(--unclear);
+  --color-amber-800: var(--unclear);
+  --color-amber-900: var(--unclear);
+  --color-red-50: color-mix(in srgb, var(--danger) 10%, var(--card));
+  --color-red-300: color-mix(in srgb, var(--danger) 50%, var(--card));
+  --color-red-700: var(--danger);
+  --color-red-800: var(--danger);
+  --color-green-700: var(--confirmed);
+  --color-emerald-50: color-mix(in srgb, var(--confirmed) 12%, var(--card));
+  --color-emerald-800: var(--confirmed);
+}
+
+/* A saved PDF is always dark text on white. */
+@media print {
+  :root,
+  .dark {
+    --ink: #000;
+    --paper: #fff;
+    color-scheme: light;
+  }
 }
 
 html,
@@ -41,12 +85,18 @@ body {
   font-family: "IBM Plex Sans", system-ui, sans-serif;
 }
 
+@layer base {
+  mark {
+    color: inherit;
+  }
+}
+
 .vague-mark {
   text-decoration: underline;
-  text-decoration-color: var(--unclear);
+  text-decoration-color: var(--amber);
   text-decoration-thickness: 2px;
   text-underline-offset: 3px;
-  background: color-mix(in srgb, var(--unclear) 16%, transparent);
+  background: color-mix(in srgb, var(--amber) 16%, transparent);
   border-radius: 2px;
   cursor: pointer;
 }
@@ -57,7 +107,7 @@ body {
 }
 
 .evidence-mark.is-unclear {
-  background: color-mix(in srgb, var(--unclear) 28%, transparent);
+  background: color-mix(in srgb, var(--amber) 28%, transparent);
 }
 
 .evidence-mark.is-active {

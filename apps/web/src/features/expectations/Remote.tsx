@@ -6,9 +6,9 @@ import type { Scenario } from './scenarios';
 import type { OnCompared } from './Expectations';
 
 type Answers = Record<string, Answer>;
-const page = 'mx-auto max-w-2xl space-y-4 p-4 text-left text-slate-900 dark:text-slate-100';
-const button = 'rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-40';
-const box = 'rounded-lg border border-slate-300 p-4 dark:border-slate-600';
+const page = 'mx-auto max-w-2xl space-y-4 p-4 text-left text-slate-900';
+const button = 'rounded-lg bg-strong px-4 py-2 font-semibold text-[#fff] disabled:opacity-40';
+const box = 'rounded-lg border border-slate-300 p-4';
 const linkFor = (token: string) => `${window.location.href.split('#')[0]}#${token}`;
 
 export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[]; onCompared?: OnCompared }) {
@@ -57,10 +57,10 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
 
   if (session?.role === 'freelancer' && !session.client) return (
     <main className={page}>
-      <h1 className="text-2xl font-bold">Waiting for the client</h1>
+      <h1 className="font-display text-3xl">Waiting for the client</h1>
       {clientLink
         ? <><p>Send this link to your client. It works for 7 days.</p><p className="break-all">{clientLink}</p>
-          <div className="w-fit bg-white p-4"><QRCodeSVG value={clientLink} size={200} title="QR code for the client link" /></div>
+          <div className="w-fit rounded-lg bg-[#fff] p-4"><QRCodeSVG value={clientLink} size={200} title="QR code for the client link" /></div>
           <p><button className={button} onClick={() => navigator.clipboard.writeText(clientLink).then(() => setCopied('Copied'), () => setCopied('Copy failed. Select the link instead.'))}>Copy client link</button> <span className="text-sm" role="status">{copied}</span></p></>
         : <p>Use the client link you already sent.</p>}
       <p>Save this page’s address to see the results later. Don’t share it: it shows your answers.</p>
@@ -74,7 +74,7 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
     const total = summarise(results);
     return (
       <main className={page}>
-        <h1 className="text-2xl font-bold">How your answers compare</h1>
+        <h1 className="font-display text-3xl">How your answers compare</h1>
         <p>Matching: {total.matching}. Conflicting: {total.conflicting}. Unresolved: {total.unresolved}.</p>
         {session.scenarios.map((s, i) => (
           <section key={s.id} className={box}>
@@ -96,7 +96,7 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
   const set = (id: string, a: Answer) => setAnswers(all => ({ ...all, [id]: a }));
   return (
     <main className={page}>
-      <h1 className="text-2xl font-bold">{token ? 'Your answers' : 'Answer first, then invite your client'}</h1>
+      <h1 className="font-display text-3xl">{token ? 'Your answers' : 'Answer first, then invite your client'}</h1>
       {list.map(s => (
         <fieldset key={s.id} className={box}>
           <legend className="font-semibold">{s.prompt}</legend>

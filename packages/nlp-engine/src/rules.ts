@@ -15,6 +15,14 @@ const BUDGET = re("(?:budget[^,.\\n]{0,20}?)?(?:(?:\u20B9|\\$|rs\\.?|inr|usd)\\s
 const NOT_HAVING = /\b(?:don['\u2019]?t|do not) have\b|\bnahin? hai\b/i;
 const SMALL_TALK = /\b(?:no|not a) (?:problem|rush|worries|issue|hurry)\b|\b(?:don['\u2019]?t|do not) worry\b|^\s*(?:no|nahi|not)\s*$|\b(?:i am|i['\u2019]m|we are|we['\u2019]re) not\b|\bquick (?:one|question|reply|response|call|note|chat)\b/i;
 const DATE_CUE = /\b(?:by|before|deadline|due|need|needed|launch|live|ready|deliver\w*|finish\w*|complete\w*|within|in|till|until|tak|chah?iye|date)\b/i;
+/** "Send your quotation by Friday" gives a date for a reply, not for the work. */
+const REPLY_DATE = /\b(?:quot(?:e|es|ation|ations)|estimate|proposal|reply|respond|get back|let (?:me|us) know|meeting|call)\b/i;
+/** The day of a wedding or a shoot is not always the day the work is due. */
+const EVENT_DATE = /\b(?:photographer|photo ?shoot|shoot|wedding|event|ceremony|function|party)\b/i, DUE = /\b(?:by|before|deadline|due|deliver\w*|ready|need it)\b/i;
+/** "Can you write 6 posts?" is a request, not a promise about who does what. */
+const ASKING = /^(?:hi|hey|hello|please)?,?\s*(?:can|could|would|will) you\b/i;
+/** "Remove the pauses" is work to do. In a later change request it takes something out. */
+const REMOVE_WORK = /^(?:please )?remove\b/i;
 const GOAL = re("(?:so that|so (?:my|our|customers|people|users|they)|(?:the |our |my )?(?:goal|aim|purpose|objective) is|to (?:increase|attract|sell|promote|showcase|show off|get more|reach|grow|improve|help|let|allow|bring|advertise|take orders))");
 /** "Customers should see their orders": what somebody must be able to do. */
 const ABILITY = /^(?!(?:it|i|we|you|this|that|please)\b)(?:the |our |my |each |every )?[\p{L}]+(?: [\p{L}]+){0,2} (?:should|must|can|needs? to) (?:also )?(?:be able to )?[\p{L}]+|\b(?:kar|dekh|bhej|le|de|daal|book|order) (?:sake|sakein|sakte|paye)\b/iu;
@@ -27,8 +35,8 @@ const FACTS: [string, string | null, RegExp][] = [
   ["page_count", "Page count", PAGE_COUNT],
   ["page", null, re(PAGE_NAME + " (?:pages?|screens?)|(?!(?:a|an|the|" + N + "|each|every|per|of|this|landing|new|more|web|single|all|other|extra)\\b)[\\p{L}]+ (?:page|screen)")],
   ["frequency", "Posting frequency", re(N + " (?:posts?|reels?) (?:per|a|every) (?:day|week|month)|daily posts?|weekly posts?")],
-  ["deliverable", null, re("(?:" + N + " )?(?:websites?|web sites?|landing pages?|mobile apps?|android apps?|ios apps?|web apps?|apps?|logos?|posters?|brochures?|banners?|flyers?|business cards?|videos?|reels?|blog (?:posts?|articles?)|articles?|blogs|product descriptions?|online (?:stores?|shops?|portals?)|e-?commerce (?:site|store|website)|portals?|catalogues?|menu cards?|visiting cards?|pitch decks?|infographics?|podcasts?|(?:packaging|t-?shirt|invitation|menu) designs?|(?:wedding|party) (?:cards?|invites?)|newsletters? templates?)|" + N + " (?:edited )?(?:photos?|images?|posts?|designs?)")],
-  ["feature", null, re("(?:contact|enquiry|inquiry|feedback|order) form|log ?in|sign ?in|sign ?up|online payments?|upi payments?|payments?|online (?:ordering|orders?|booking)|bookings?|appointments?|(?:shopping )?cart|checkout|search(?: bar)?|(?:live )?chat|(?:photo )?gallery|reviews?|notifications?|newsletter|admin (?:panel|dashboard)|dashboard|google maps?|map|whatsapp button|order tracking|coupons?|wishlist|dark mode")],
+  ["deliverable", null, re("(?:" + N + " )?(?:websites?|web sites?|(?:portfolio|company|business|personal|new) sites?|landing pages?|mobile apps?|android apps?|ios apps?|web apps?|apps?|logos?|posters?|brochures?|banners?|flyers?|business cards?|videos?|reels?|blog (?:posts?|articles?)|articles?|blogs|product descriptions?|online (?:stores?|shops?|portals?)|e-?commerce (?:site|store|website)|portals?|catalogues?|menu cards?|visiting cards?|pitch decks?|infographics?|podcasts?|(?:packaging|t-?shirt|invitation|menu) designs?|(?:wedding|party) (?:cards?|invites?)|newsletters? templates?)|" + N + " (?:edited )?(?:photos?|images?|posts?|designs?)")],
+  ["feature", null, re("(?:contact|enquiry|inquiry|feedback|order) form|" + PAGE_NAME + " sections?|log ?in|sign ?in|sign ?up|online payments?|upi payments?|payments?|online (?:ordering|orders?|booking)|bookings?|appointments?|(?:shopping )?cart|checkout|search(?: bar)?|(?:live )?chat|(?:photo )?gallery|reviews?|notifications?|newsletter|admin (?:panel|dashboard)|dashboard|google maps?|map|whatsapp button|order tracking|coupons?|wishlist|dark mode")],
   ["platforms", "Platform", re("android|ios|iphone")],
   ["mobile_responsive", "Mobile support", re("(?:work|open|look)s? (?:well |good |properly )?(?:on|in) (?:(?:all|my|the|both) )?(?:phones?|mobiles?|tablets?)")],
   ["length", "Word count", re("\\d[\\d,]* words(?: each)?")],
@@ -41,6 +49,13 @@ const FACTS: [string, string | null, RegExp][] = [
   ["constraint", null, re("wordpress|shopify|wix|woocommerce|react native|flutter|figma|photoshop|in (?:both )?(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|urdu)")],
   ["content", null, re("photos?|images?|pictures?|testimonials?|captions?|voice ?over|background music")],
 ];
+/** "2-3 options" and "20-25k" are one answer, so the quote keeps both numbers. */
+function widen(text: string, at: number, quote: string): { at: number; quote: string; range: boolean } {
+  if (!/\d/.test(quote)) return { at, quote, range: false };
+  const before = /^\D{0,3}\d/.test(quote) ? /(?:(?:\u20B9|\$|rs\.?|inr|usd)\s?)?\d[\d,]*k?\s?(?:-|\u2013|to|or)\s?$/i.exec(text.slice(0, at))?.[0] ?? "" : "";
+  const after = /\dk?$/i.test(quote) ? /^\s?(?:-|\u2013|to|or)\s?(?:(?:\u20B9|\$|rs\.?)\s?)?\d[\d,]*(?:\s?(?:k|lakhs?|lacs?|rupees|rs))?(?![\p{L}\d])/iu.exec(text.slice(at + quote.length))?.[0] ?? "" : "";
+  return { at: at - before.length, quote: before + quote + after, range: !!(before || after) };
+}
 const TITLES: Record<string, string> = { deadline: "Deadline", budget: "Budget", design: "Design preference", mobile_responsive: "Mobile support" };
 const QUESTIONS: Record<string, (quote: string) => string> = {
   content: (q) => "Who will provide the " + q.toLowerCase() + "?",
@@ -59,24 +74,29 @@ export interface Span { start: number; end: number; quote: string; }
 export function listedPages(text: string): { count: Span | null; wanted: number; names: Span[]; list: Span }[] {
   const words = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
   const out = [];
-  for (const m of text.matchAll(/(?:\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ])?pages?\b[^.!?\n:]*?(?:\bwith\b|\bsuch as\b|\bincluding\b|\blike\b|:|\bare\b)\s*([^.!?\n]+)/gi)) {
+  for (const m of text.matchAll(/(?:\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ])?pages?\b[^.!?\n:]*?(?:\bwith\b|\bsuch as\b|\bincluding\b|\blike\b|:|\s[-\u2013]\s|\bare\b)\s*([^.!?\n]+)/gi)) {
     const at = m.index + m[0].length - m[2].length;
-    const names: Span[] = [];
-    let every = true;
+    const names: Span[] = [], other: Span[] = [];
     for (const part of m[2].matchAll(/[^,&]+?(?=\s*(?:,|&|\band\b|\baur\b|$))/gi)) {
       const clean = part[0].replace(/^\s*(?:and\b|aur\b|a\b|an\b|the\b|\s)*/i, "");
       const quote = clean.trim();
       if (!quote) continue;
       const start = at + part.index + part[0].length - clean.length;
       if (new RegExp("^" + PAGE_NAME + "(?: pages?)?$", "i").test(quote)) names.push({ start, end: start + quote.length, quote });
-      else every = false;
+      else other.push({ start, end: start + quote.length, quote });
     }
-    if (!every || names.length < 2) continue;
+    const wanted = m[1] ? Number(m[1]) || words.indexOf(m[1].toLowerCase()) + 1 : 0;
+    if (other.length) {
+      // "5 pages: home, trainers, ..." may use names we do not know. They count only when the list has exactly that many short names.
+      if (names.length < 2 || names.length + other.length !== wanted || other.some((o) => o.quote.split(/\s+/).length > 2)) continue;
+      names.push(...other);
+      names.sort((a, b) => a.start - b.start);
+    }
+    if (names.length < 2) continue;
     const count = m[1] ? /^(\d+|\w+)[- ]pages?/i.exec(m[0])! : null;
     out.push({
       count: count && { start: m.index, end: m.index + count[0].length, quote: count[0] },
-      wanted: m[1] ? Number(m[1]) || words.indexOf(m[1].toLowerCase()) + 1 : 0,
-      names, list: { start: at, end: at + m[2].trimEnd().length, quote: m[2].trimEnd() },
+      wanted, names, list: { start: at, end: at + m[2].trimEnd().length, quote: m[2].trimEnd() },
     });
   }
   return out;
@@ -85,7 +105,7 @@ export function listedPages(text: string): { count: Span | null; wanted: number;
 const clauseDate = (message: Message) => { const d = new Date(message.createdAt); return Number.isNaN(d.getTime()) ? new Date() : d; };
 export const datesIn = (text: string, message: Message) =>
   // "May" and "2 min" alone are not dates, and "last week" is never a deadline.
-  chrono.parse(text, clauseDate(message)).filter((d) => !/^(?:may|sun|sat|now|yesterday|\d+\s?(?:min|sec)\w*|(?:last|past)\b.*|.*\bago)$/i.test(d.text) && (d.start.isCertain("day") || d.start.isCertain("weekday") || d.start.isCertain("month")));
+  chrono.parse(text, clauseDate(message)).filter((d) => !/^(?:may|sun|sat|now|yesterday|\d+\s?(?:min|sec)\w*|(?:last|past|for)\b.*|.*\bago)$/i.test(d.text) && (d.start.isCertain("day") || d.start.isCertain("weekday") || d.start.isCertain("month")));
 
 export function extract(message: Message, classifier: Classifier | null = null): Requirement[] {
   const found: (Requirement & { clause: number })[] = [];
@@ -129,17 +149,20 @@ export function extract(message: Message, classifier: Classifier | null = null):
       const text = scope.text;
       if (SMALL_TALK.test(text)) continue;
       const each = (pattern: RegExp) => [...text.matchAll(pattern)].map((m) => ({ quote: m[0], start: scope.start + m.index }));
+      const wide = (pattern: RegExp) => each(pattern).map((m) => { const w = widen(text, m.start - scope.start, m.quote); return { quote: w.quote, start: scope.start + w.at, range: w.range }; });
+      const which = (m: { quote: string; range: boolean }) => m.range ? { unclear: true, question: "Which number should we plan for: \u201C" + m.quote + "\u201D?" } : {};
 
       if (scope.kind === "unsure") { push(scope, index, "constraint", scope.start, text, { title: capital(text) }); continue; }
       if (scope.kind === "excluded") {
         // "Don't make it too expensive" is a vague budget, not something to leave out.
         const price = findVague(text).find((h) => h.entry.category === "budget");
         if (price) { push(scope, index, "budget", scope.start + price.start, price.phrase, { unclear: true, question: price.entry.question }); continue; }
+        if (message.kind === "original" && REMOVE_WORK.test(text)) { push(scope, index, "feature", scope.start, text, { title: capital(text) }); continue; }
         push(scope, index, NOT_HAVING.test(text) ? "constraint" : "exclusion", scope.start, text, { title: capital(text) });
         continue;
       }
 
-      const client = text.search(CLIENT_DUTY) >= 0, freelancer = text.search(FREELANCER_DUTY) >= 0;
+      const client = text.search(CLIENT_DUTY) >= 0, freelancer = !ASKING.test(text) && text.search(FREELANCER_DUTY) >= 0;
       if (client || freelancer) push(scope, index, client ? "client_responsibility" : "freelancer_responsibility", scope.start, text, { title: capital(text) });
 
       const passes = client || freelancer ? [] : each(PASS).slice(0, 1);
@@ -154,20 +177,20 @@ export function extract(message: Message, classifier: Classifier | null = null):
         if (quote.split(/\s+/).length > 2) push(scope, index, "objective", goal.start, quote);
       }
 
-      const budgets = each(BUDGET);
-      for (const m of budgets) { push(scope, index, "budget", m.start, m.quote); taken.push({ start: m.start, end: m.start + m.quote.length }); }
+      const budgets = wide(BUDGET);
+      for (const m of budgets) { push(scope, index, "budget", m.start, m.quote, which(m)); taken.push({ start: m.start, end: m.start + m.quote.length }); }
 
       if (!client && !freelancer) for (const [category, title, pattern] of FACTS)
-        for (const m of each(pattern)) {
+        for (const m of wide(pattern)) {
           const end = m.start + m.quote.length;
           if (!free(m.start, end)) continue;
           taken.push({ start: m.start, end });
-          push(scope, index, category, m.start, m.quote, { title, unclear: category === "content" });
+          push(scope, index, category, m.start, m.quote, { title, unclear: category === "content", ...which(m) });
         }
 
       for (const d of datesIn(text, message)) {
         const start = scope.start + d.index;
-        if (free(start, start + d.text.length)) push(scope, index, "deadline", start, d.text, { unclear: !DATE_CUE.test(text) });
+        if (free(start, start + d.text.length)) push(scope, index, "deadline", start, d.text, { unclear: !DATE_CUE.test(text) || REPLY_DATE.test(text) || (EVENT_DATE.test(message.text) && !DUE.test(text)) });
       }
       for (const hit of findVague(text)) {
         const tone = hit.entry.category === "design" && /\b(?:tone|writing|articles?|blogs?|language)\b/i.test(text);

@@ -18,8 +18,8 @@ export function AnalysisPage() {
   const p = useBrief((s) => s.project);
   if (!p) return (
     <div className="mx-auto max-w-3xl px-4 py-16">
-      <EmptyState title="No analysis yet" body="Paste a client request on the home page and choose Analyse Request." />
-      <Link to="/" className="mt-4 inline-block text-sm text-accent">Go to home</Link>
+      <EmptyState title="No analysis yet" body="Paste a client request on the Start page and choose Analyse Request." />
+      <Link to="/start" className="mt-4 inline-block text-sm text-accent underline">Go to Start</Link>
     </div>
   );
   return <Workspace p={p} />;
