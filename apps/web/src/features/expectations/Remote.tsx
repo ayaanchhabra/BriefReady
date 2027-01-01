@@ -79,7 +79,7 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
         {session.scenarios.map((s, i) => (
           <section key={s.id} className={box}>
             <h2 className="font-semibold">{s.prompt}</h2>
-            <p>Freelancer: {answerText(session.freelancer![s.id])}</p>
+            <p>{session.role === 'freelancer' ? 'You' : 'Freelancer or project team'}: {answerText(session.freelancer![s.id])}</p>
             <p>Client: {answerText(session.client![s.id])}</p>
             <p className="font-semibold capitalize">{results[i]}</p>
           </section>
@@ -99,7 +99,7 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
       <h1 className="font-display text-3xl">{token ? 'Your answers' : 'Answer first, then invite your client'}</h1>
       {list.map(s => (
         <fieldset key={s.id} className={box}>
-          <legend className="font-semibold">{s.prompt}</legend>
+          <legend className="float-left mb-2 w-full font-semibold">{s.prompt}</legend>
           {[...s.options, OTHER, UNSURE].map(o => (
             <label key={o} className="flex gap-2 py-1">
               <input type="radio" name={s.id} checked={answers[s.id]?.choice === o} onChange={() => set(s.id, { choice: o })} />{o}

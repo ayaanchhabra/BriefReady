@@ -20,10 +20,15 @@ const RANGE: Record<string, string[]> = {
   page_count: ['1 to 3 pages', '4 to 7 pages', '8 or more pages'],
   deadline: ['Within two weeks', 'Within one month', 'Within three months'],
   revision_limit: ['One round', 'Two rounds', 'Three rounds', 'No limit'],
+  timeline: ['Within 1 year', '1 to 3 years', '3 to 5 years', 'More than 5 years'],
+  phases: ['Everything at once', 'Two phases', 'Three or more phases'],
   concepts: ['One concept', 'Two concepts', 'Three concepts'],
   length: ['Up to 500 words', '500 to 1,000 words', 'More than 1,000 words'],
   duration: ['Under 30 seconds', '30 to 60 seconds', 'Over 1 minute'],
 };
+const MONTHS = ['Within 1 month', '1 to 3 months', '3 to 6 months', 'More than 6 months'];
+/** Projects that normally take years. */
+const LONG = new Set<string>(['urban_planning', 'infrastructure', 'construction', 'energy_water', 'manufacturing', 'healthcare', 'public_service']);
 const RANK = { dealbreaker: 0, important: 1, later: 2 };
 
 /** At most six scenarios, one for each open requirement, most important first. */
@@ -37,7 +42,8 @@ export function buildScenarios(p: Project, limit = 6): Scenario[] {
     if (settled || !r.clarificationQuestion) return [];
     const type = answerType(r.clarificationQuestion);
     const meanings = p.ambiguities.find(a => a.requirementId === r.id)?.interpretations;
-    const options = RANGE[r.category] ?? type?.options ?? (type?.type === 'yes_no' || (r.needsReview && r.quote) ? ['Yes', 'No'] : meanings);
+    const small = !LONG.has(p.projectType);
+    const options = (small && r.category === 'timeline' ? MONTHS : type?.options && r.category === 'phases' ? type.options : RANGE[r.category]) ?? type?.options ?? (type?.type === 'yes_no' || (r.needsReview && r.quote) ? ['Yes', 'No'] : meanings);
     if (!options || options.length < 2) return [];
     return [{ ...base, prompt: r.quote && r.quote.length < 60 && !r.clarificationQuestion.includes(r.quote) ? `The request says “${r.quote}”. ${r.clarificationQuestion}` : r.clarificationQuestion, options, rank: RANK[r.priority] }];
   });

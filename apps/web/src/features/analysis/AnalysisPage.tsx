@@ -1,8 +1,9 @@
-import { PROJECT_TYPE_LABELS, type ProjectType, type Status } from "@briefready/shared";
+import type { ProjectType, Status } from "@briefready/shared";
 import { Copy, Filter } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge, Button, Card, EmptyState, Select, Tabs, useToast } from "@/components/ui";
+import { TypeOptions } from "@/components/ui/TypeOptions";
 import { ReadinessIndicator } from "@/features/readiness/Readiness";
 import { RiskRadarDrawer } from "@/features/risk-radar/RiskRadar";
 import { messageLabel, openQuestions, useBrief, type Project } from "@/store";
@@ -110,7 +111,7 @@ function Workspace({ p }: { p: Project }) {
           <label className="block text-sm">
             Project category
             <Select className="mt-1" value={p.projectType} onChange={(e) => useBrief.getState().setProjectType(e.target.value as ProjectType)}>
-              {Object.entries(PROJECT_TYPE_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              <TypeOptions />
             </Select>
           </label>
 

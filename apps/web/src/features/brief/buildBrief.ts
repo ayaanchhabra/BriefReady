@@ -1,4 +1,4 @@
-import type { Requirement, Status } from '@briefready/shared'
+import { isDomain, workerName, type Requirement, type Status } from '@briefready/shared'
 import type { Project, SectionKey } from '../../store/logic/types'
 import { messageLabel } from '../../store/logic/evidence'
 import { openQuestions } from '../../store/logic/reconcile'
@@ -17,13 +17,13 @@ const TITLES: [SectionKey, string][] = [
 ]
 const PLACE: Record<string, SectionKey> = {
   objective: 'objective', deliverable: 'deliverables', page: 'deliverables', pages: 'deliverables', page_count: 'scope', feature: 'functionality', functionality: 'functionality',
-  client_responsibility: 'client', content: 'client', content_ownership: 'client', freelancer_responsibility: 'freelancer', constraint: 'constraints', deadline: 'deadline', budget: 'budget',
+  client_responsibility: 'client', content: 'client', content_ownership: 'client', freelancer_responsibility: 'freelancer', constraint: 'constraints', deadline: 'deadline', timeline: 'deadline', start_date: 'deadline', budget: 'budget',
   exclusion: 'exclusions', design: 'design', acceptance: 'acceptance',
 }
 /** "Page count: 5 pages" when the title does not already say it, otherwise just the title. */
 export function requirementText(r: Requirement) {
   const value = r.quote ?? r.description
-  if (['deadline', 'budget', 'design', 'acceptance'].includes(r.category)) return value || r.title
+  if (['deadline', 'budget', 'design', 'acceptance'].includes(r.category)) return value ? value[0].toUpperCase() + value.slice(1) : r.title
   return !value || r.detectedBy === 'user' || ` ${normal(r.title)} `.includes(` ${normal(value)} `) ? r.title : `${r.title}: ${value}`
 }
 
@@ -47,7 +47,7 @@ export function buildBrief(p: Project): Brief {
       if (key === 'acceptance') items.push(...p.checklist.filter(i => i.group === 'acceptance' && !i.proposed).map((i): BriefItem => ({ key: i.id, text: i.text, status: 'manual', quote: null, source: 'Approved by you', edited: false })))
     }
     items.push(...p.manualItems.filter(m => m.section === key).map((m): BriefItem => ({ key: m.id, manualId: m.id, text: m.text, status: 'manual', quote: null, source: '', edited: true })))
-    return { key, title, items, canAdd: !['title', 'pending', 'questions', 'acceptance'].includes(key) }
+    return { key, title: key === 'freelancer' ? `${workerName(p.projectType)} responsibilities` : key === 'deadline' && isDomain(p.projectType) ? 'Dates and project length' : title, items, canAdd: !['title', 'pending', 'questions', 'acceptance'].includes(key) }
   })
   return { sections, type: p.projectType.replaceAll('_', ' ') }
 }

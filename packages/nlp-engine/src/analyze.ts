@@ -26,8 +26,10 @@ export function questionsFor(requirements: Requirement[]): Question[] {
 
 export function analyze(messages: Message[], options: { projectType?: ProjectType; classifier?: Classifier | null } = {}): AnalysisResult {
   const text = messages.map((m) => m.text).join("\n");
-  const found = verifyEvidence(messages.flatMap((m) => extract(m, options.classifier === undefined ? CLASSIFIER : options.classifier)), messages);
-  const projectType = options.projectType ?? detectType(text, found);
+  const model = options.classifier === undefined ? CLASSIFIER : options.classifier;
+  // The first look finds the type of project. The second one reads the message as that type.
+  const projectType = options.projectType ?? detectType(text, messages.flatMap((m) => extract(m, null)));
+  const found = verifyEvidence(messages.flatMap((m) => extract(m, model, projectType)), messages);
   const requirements = text.trim() ? [...found, ...verifyEvidence(missing(projectType, messages, found), messages)] : [];
 
   const ambiguities = found.flatMap((r) => {

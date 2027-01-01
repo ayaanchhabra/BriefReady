@@ -2,6 +2,7 @@ import { ArrowRight, FileText, GitCompare, Hammer, Link2, Lock, MessagesSquare, 
 import { useEffect, type ReactNode } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { Logo } from "@/components/ui/Logo";
+import { PROJECT_TYPE_GROUPS, PROJECT_TYPE_LABELS } from "@briefready/shared";
 import { useBrief } from "@/store";
 import { MessageDiagram, MismatchDiagram, StepsDiagram } from "./diagrams";
 
@@ -95,7 +96,7 @@ export function HomePage() {
       <Section id="about" title="About BriefReady">
         <div className="grid gap-8 lg:grid-cols-2">
           <div className="space-y-4 text-lg text-muted">
-            <p>BriefReady is for freelancers and small teams who build websites, apps, logos, videos and more, and for the clients who hire them.</p>
+            <p>BriefReady is for freelancers, teams and companies, and for the clients they work with. Use it for a logo that takes a week or for a city plan that takes ten years.</p>
             <p>We want both sides to find a misunderstanding on the first day, not on the last day.</p>
             <p className="text-ink">Our rule is simple: we never guess. If the client did not say it, we show <strong>To be confirmed</strong>.</p>
           </div>
@@ -111,6 +112,19 @@ export function HomePage() {
           </div>
         </div>
       </Section>
+
+      <div className="border-t border-line">
+        <Section id="projects" title="For small and big projects" lead="BriefReady sees what kind of project it is and asks the questions that fit it.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {PROJECT_TYPE_GROUPS.map(([title, types]) => (
+              <div key={title} className="rounded-2xl border border-line bg-[var(--card)] p-5 shadow-lift">
+                <h3 className="font-display text-xl">{title}</h3>
+                <ul className="mt-3 flex flex-wrap gap-2 text-sm">{types.filter((t) => t !== "other").map((t) => <li key={t} className="rounded-full bg-line/50 px-3 py-1">{PROJECT_TYPE_LABELS[t]}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+        </Section>
+      </div>
 
       <div className="border-t border-line bg-slate-50">
         <Section title="Common questions">

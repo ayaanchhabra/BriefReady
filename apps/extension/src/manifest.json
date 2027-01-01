@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BriefReady",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Check a selected client message with BriefReady Quick Check. Never scans pages in the background.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvWV7i9Vik3Tu6McvmURCXQvTQaiFEq21+42YwK1vgr5Va3vpi5YRC9Xk5jcIzMaGw/nrXboAO2rt5CJ7bg0SqqnxjOpgI3EItMiA3Nt+M6lDE6O58yr5xPzgdmqXr9ntkfPLh+ExVRhClsaZijQcRiyIxrKL0PFORNSFA9vRRRtAfnn+1nJ/V3YyKh4iLyayIfsg7E0hRLtw8ckAnqW52HlNmlBKao2Nl+OXSj0meYcyJYwMDq746uCK1Xi9hUTLIuyrcBf5Jo5q+ovIpHk9B85TxMgUY2hnADUiElT34Pl2O2L3EnLIh6r+Q34TjOTA2jTSiBipe3suyLJXU0r9awIDAQAB",
   "minimum_chrome_version": "116",

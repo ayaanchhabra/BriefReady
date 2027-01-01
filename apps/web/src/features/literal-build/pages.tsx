@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { isDomain, workerName } from '@briefready/shared';
 import { openQuestions, useBrief, type Project } from '../../store';
 import Checkin from '../checkin/Checkin';
 import { buildDisputes } from '../disputes/templates';
@@ -21,6 +22,9 @@ const NoProject = () => (
   </main>
 );
 
+/** Large projects that also need a brand look. A sample web page says nothing about a bridge. */
+const BRANDED = new Set<string>(['marketing', 'product_launch']);
+
 function BuildPage() {
   const p = useBrief(s => s.project);
   if (!p) return <NoProject />;
@@ -29,7 +33,7 @@ function BuildPage() {
   return (
     <main className="space-y-8 pb-8">
       <LiteralBuild type={p.projectType} requirements={p.requirements} messages={p.messages} approvedIds={approved} />
-      <VisualResolver key={p.id} initial={look} onChange={parts => useBrief.getState().setLook(parts)} />
+      {(!isDomain(p.projectType) || BRANDED.has(p.projectType) || look.length > 0) && <VisualResolver key={p.id} initial={look} onChange={parts => useBrief.getState().setLook(parts)} />}
       <section className="mx-auto max-w-5xl px-4">
         <Suspense fallback={<p role="status">Loading the map…</p>}><DependencyGraph /></Suspense>
       </section>
@@ -54,7 +58,7 @@ function Compare({ p }: { p: Project }) {
     <>
       <p className="mx-auto max-w-2xl p-4 pb-0"><button className={button} onClick={() => setOnline(!online)}>{online ? 'Use one device instead' : 'Use two devices instead'}</button></p>
       {online ? <Remote scenarios={scenarios} onCompared={saveAnswers} /> : (
-        <Expectations scenarios={scenarios} onCompared={saveAnswers} onApproved={d => {
+        <Expectations worker={workerName(p.projectType)} scenarios={scenarios} onCompared={saveAnswers} onApproved={d => {
           const { setFinalWording, approveDecision } = useBrief.getState();
           setFinalWording(d.requirementId, d.finalWording);
           approveDecision(d.requirementId, 'freelancer');
@@ -93,7 +97,7 @@ function CheckinPage() {
 function DisputesPage() {
   const p = useBrief(s => s.project);
   if (!p) return <NoProject />;
-  return <Disputes disputes={buildDisputes(p)} isAdded={text => p.questions.some(q => q.state === 'open' && q.text === text)}
+  return <Disputes worker={workerName(p.projectType)} disputes={buildDisputes(p)} isAdded={text => p.questions.some(q => q.state === 'open' && q.text === text)}
     onAddQuestion={(requirementId, text) => useBrief.getState().addQuestion(text, { requirementId })} />;
 }
 

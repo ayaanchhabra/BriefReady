@@ -10,6 +10,31 @@ export interface Topic {
 }
 const n = (key: string, label: string, question: string, priority: Priority = 'important'): TopicNode => ({ key, label, question, priority })
 
+/** The decisions behind large projects. */
+const LARGE: Topic[] = [
+  { key: 'plan', label: 'Area plan', pattern: /\b(master ?plans?|(urban|city|town|village|district|regional) (development )?plan(ning)?|smart cit(y|ies)|townships?|(re)?development of)\b/i,
+    nodes: [n('boundary', 'Exact area', 'Which exact area is inside the plan?', 'dealbreaker'), n('approval', 'Government approval', 'Which government body approves the plan?', 'dealbreaker'), n('consult', 'Talking to residents', 'When and how are residents asked for their opinion?'), n('data', 'Maps and surveys', 'Who gives the maps, land records and surveys?'), n('change', 'Later changes', 'Who may change the plan after it is approved?', 'later')],
+    acceptance: ['The plan shows the agreed area and every agreed part', 'The responsible government body has accepted the plan'], interpretations: ['A report with maps only', 'A full plan ready for approval', 'The plan and help to carry it out'] },
+  { key: 'build', label: 'Building work', pattern: /\b(hospitals?|factor(y|ies)|buildings?|hotels?|malls?|houses?|villas?|bridges?|flyovers?|highways?|roads?|tunnels?|metro (line|rail)|airports?|warehouses?|schools?|colleges?|(solar|wind|power|water|treatment) (power )?(plants?|farms?)|water supply (projects?|schemes?))\b/i,
+    nodes: [n('land', 'Land', 'Who owns the land, and is it ready?', 'dealbreaker'), n('permits', 'Permits', 'Who gets each permit, and by when?', 'dealbreaker'), n('contractor', 'Contractor', 'Who chooses and pays the contractors?'), n('safety', 'Safety', 'Who is responsible for safety at the site?'), n('inspect', 'Checks', 'Who checks the work at each stage?'), n('defects', 'Defects', 'Who repairs defects after handover, and for how long?')],
+    acceptance: ['All required permits and final certificates are in hand', 'A joint inspection has been done and every defect is listed'], interpretations: ['Design and drawings only', 'Building work only', 'Everything from design to handover'] },
+  { key: 'campaign', label: 'Campaign', pattern: /\b((marketing|ad|advertising|awareness|brand|sales|email) campaigns?|(launch|marketing|media) plans?|product launch)\b/i,
+    nodes: [n('audience', 'Audience', 'Who exactly should it reach?', 'dealbreaker'), n('spend', 'Ad spend', 'Is the money for the ads part of the budget?', 'dealbreaker'), n('approve', 'Content approval', 'Who approves each ad, and how fast?'), n('measure', 'Result', 'Which number shows that it worked?'), n('complaints', 'Bad reactions', 'Who answers complaints and bad comments?', 'later')],
+    acceptance: ['Every ad was approved before it ran', 'A final report shows the agreed numbers'], interpretations: ['Ideas and a plan only', 'Ideas, content and running the ads'] },
+  { key: 'system', label: 'Company system', pattern: /\b(erp|crm|hrms|sap|salesforce|management (system|software)|(data|cloud|system) migration)\b/i,
+    nodes: [n('data', 'Old data', 'Which old data must be moved, and who checks it?', 'dealbreaker'), n('connect', 'Other systems', 'Which systems must it connect to?', 'dealbreaker'), n('access', 'Access', 'Who may see and change what?'), n('training', 'Training', 'Who trains the users?'), n('fallback', 'If it fails', 'How do we go back to the old system if the start goes wrong?'), n('support', 'Support', 'Who helps users after the start, and for how long?')],
+    acceptance: ['A sample of old data was checked and is correct in the new system', 'People from each team finished their daily tasks in a test'], interpretations: ['Set up a ready product', 'Change a ready product to fit', 'Build a new system'] },
+  { key: 'data', label: 'Data and AI', pattern: /\b((sales|kpi|analytics|management|data|power bi) dashboards?|data (warehouse|platform|pipeline|analysis|analytics)|machine learning|forecast(ing)?|(prediction|recommendation|ai|ml) (model|system|tool)s?|ai chatbots?)\b/i,
+    nodes: [n('source', 'Data source', 'Where does the data come from, and who gives access?', 'dealbreaker'), n('meaning', 'Meaning of numbers', 'How exactly is each number calculated?'), n('wrong', 'Wrong results', 'What happens when a result is wrong?'), n('privacy', 'Private data', 'Does the data include personal details?'), n('update', 'Updates', 'How often must the data be updated?')],
+    acceptance: ['The numbers match a hand-checked sample', 'The agreed people can open it, and others cannot'], interpretations: ['A report that is updated by hand', 'A live dashboard', 'A model that predicts'] },
+  { key: 'training', label: 'Training', pattern: /\b(training|workshops?|courses?|onboarding)\b/i,
+    nodes: [n('level', 'Level', 'What do the learners know already?'), n('time', 'Time', 'On which days and for how many hours?'), n('material', 'Material', 'Who makes the material, and who may use it later?'), n('test', 'Check', 'How will you check what people learned?')],
+    acceptance: ['Every agreed session was held', 'The learners took the agreed test'], interpretations: ['One talk', 'Several practical sessions', 'An online course'] },
+  { key: 'event', label: 'Event', pattern: /\b(conferences?|seminars?|summits?|exhibitions?|festivals?|weddings?|concerts?|(press|launch|college|company|annual) (events?|day|functions?)|event management)\b/i,
+    nodes: [n('venue', 'Venue', 'Who books and pays for the venue?', 'dealbreaker'), n('guests', 'Number of guests', 'What is the highest number of guests?', 'dealbreaker'), n('permission', 'Permissions', 'Who gets the police, fire and music permissions?'), n('cancel', 'Cancelling', 'What is paid if the event is cancelled or moved?'), n('onday', 'On the day', 'Who is in charge on the day?')],
+    acceptance: ['Every booking is confirmed in writing before the event', 'The agreed person checked the venue before guests arrived'], interpretations: ['Planning only', 'Planning and running the event'] },
+]
+
 export const TOPICS: Topic[] = [
   { key: 'payments', label: 'Payments', pattern: /\b(payments?|pay online|deposits?|checkout|upi|razorpay|stripe|card payments?)\b/i,
     nodes: [n('methods', 'Payment methods', 'Which payment methods should customers be able to use?', 'dealbreaker'), n('failures', 'Failed payments', 'What should happen when a payment fails?'), n('refunds', 'Refunds', 'Who handles refunds, and how?'), n('confirmation', 'Payment confirmation', 'How should customers be told that a payment worked?'), n('history', 'Payment history', 'Who needs to see past payments?', 'later')],
@@ -38,12 +63,15 @@ export const TOPICS: Topic[] = [
   { key: 'photos', label: 'Photos', pattern: /\b(photos?|pictures?|images?|gallery)\b/i,
     nodes: [n('delivery', 'When photos arrive', 'When will the photos be ready?'), n('rights', 'Permission to use', 'Do you have permission to use every photo?'), n('editing', 'Photo editing', 'Do the photos need editing?', 'later')],
     acceptance: [], interpretations: ['Use photos exactly as sent', 'Crop and edit them first'] },
+  ...LARGE,
 ]
-export const topicsOf = (text: string) => TOPICS.filter(t => t.pattern.test(text))
+export const isLarge = (t: Topic) => LARGE.includes(t)
+/** A "sales dashboard" shows data, so the questions about an admin area do not fit it. */
+export const topicsOf = (text: string) => TOPICS.filter((t, _, all) => t.pattern.test(text) && !(t.key === 'dashboard' && all.find(x => x.key === 'data')!.pattern.test(text)))
 export const textOf = (r: Pick<Requirement, 'title' | 'quote' | 'description'>) => `${r.title} ${r.quote ?? ''}`
 
 /** Categories that can only have one answer, so a later statement replaces or contradicts an earlier one. */
-const MANY = new Set(['objective', 'deliverable', 'feature', 'page', 'pages', 'content', 'responsibility', 'client_responsibility', 'freelancer_responsibility', 'constraint', 'exclusion', 'other', 'functionality', 'formats', 'platforms'])
+const MANY = new Set(['objective', 'deliverable', 'feature', 'page', 'pages', 'content', 'responsibility', 'client_responsibility', 'freelancer_responsibility', 'constraint', 'exclusion', 'other', 'functionality', 'formats', 'platforms', 'size_count', 'size_people'])
 export const isSingle = (category: string) => !MANY.has(category)
 export const words = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter(w => !STOP.has(w)).map(w => w.replace(/s$/, '')))
 const STOP = new Set('the and for with that this need needs want wants should have has can will please add also our you your not without from launch page website app site'.split(' '))

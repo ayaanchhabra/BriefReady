@@ -6,9 +6,9 @@ import { PriorityChip } from "./QuestionCard";
 
 const FOUND_BY = { rules: "Found by our rules", classifier: "Suggested by our classifier", llm: "Suggested by Deep Check", user: "Changed by you" };
 const CATEGORIES: [string, string][] = [
-  ["objective", "Objective"], ["deliverable", "Deliverable"], ["feature", "Feature"], ["page", "Page or screen"], ["content", "Content"],
+  ["objective", "Objective"], ["deliverable", "Deliverable"], ["feature", "Feature"], ["page", "Page or screen"], ["location", "Place"], ["timeline", "Project length"], ["phases", "Phases"], ["content", "Content"],
   ["design", "Design"], ["constraint", "Constraint"], ["deadline", "Deadline"], ["budget", "Budget"], ["client_responsibility", "Client's job"],
-  ["freelancer_responsibility", "Freelancer's job"], ["acceptance", "Acceptance check"], ["exclusion", "Not included"],
+  ["freelancer_responsibility", "Our job"], ["acceptance", "Acceptance check"], ["exclusion", "Not included"],
 ];
 
 export function RequirementCard({ p, req, active, onActive, onOpen, onShowSource }: {

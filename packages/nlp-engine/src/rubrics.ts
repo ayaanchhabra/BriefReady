@@ -1,4 +1,5 @@
-import type { Message, Priority, ProjectType, Question, Requirement } from "@briefready/types";
+import type { Message, ProjectDomain, ProjectType, Requirement } from "@briefready/types";
+import { DOMAINS, DOMAIN_TYPES, findDomains, hintDomain, isDomain, item, NEVER, type Item } from "./domains";
 import { split } from "./split";
 
 const TYPES: [ProjectType, RegExp][] = [
@@ -12,6 +13,8 @@ const HINTS: [ProjectType, RegExp][] = [
   ["social_media", /\b(?:instagram|social media|facebook|linkedin)\b/i],
   ["photography", /\b(?:photo ?shoot|photography|photographer)\b/i],
   ["content_writing", /\bblog\b/i],
+];
+const LAST_HINTS: [ProjectType, RegExp][] = [
   ["website", /\b(?:site|page)\b/i],
   ["video_editing", /\bfootage\b/i],
 ];
@@ -19,19 +22,18 @@ const HINTS: [ProjectType, RegExp][] = [
 /** Uses the first thing the client asks for, then falls back to hints in the whole text. */
 export function detectType(text: string, found: Requirement[] = []): ProjectType {
   if (found.some((r) => r.category === "frequency")) return "social_media";
+  const domains = new Map(findDomains(text).map((h) => [h.quote, h.type]));
   for (const r of found.filter((x) => x.category === "deliverable")) {
+    if (domains.has(r.quote!)) return domains.get(r.quote!)!;
     if (/\bphotos?\b/i.test(r.quote!)) return "photography";
     if (/\bposts?\b/i.test(r.quote!) && !/blog/i.test(r.quote!)) return "social_media";
     const type = TYPES.find(([, pattern]) => pattern.test(r.quote!))?.[0];
     if (type) return type;
   }
-  return [...HINTS, ...TYPES].find(([, pattern]) => pattern.test(text))?.[0] ?? "other";
+  const first = (list: [ProjectType, RegExp][]) => list.find(([, pattern]) => pattern.test(text))?.[0];
+  return first(HINTS) ?? hintDomain(text) ?? first([...LAST_HINTS, ...TYPES]) ?? "other";
 }
 
-interface Item { key: string; category: string; title: string; priority: Priority; mention: RegExp; question: string; type: Question["type"]; options?: string[]; }
-const NEVER = /(?!)/;
-const item = (key: string, title: string, priority: Priority, mention: RegExp, question: string, type: Question["type"] | string[] = "text", category = key): Item =>
-  ({ key, category, title, priority, mention, question, ...(Array.isArray(type) ? { type: "single", options: type } : { type }) });
 const WHO = ["The client", "The freelancer"];
 
 const deadline = item("deadline", "Deadline", "dealbreaker", /\b(?:deadline|due date|launch date)\b/i, "What exact delivery date do you need?", "date");
@@ -40,6 +42,7 @@ const acceptance = item("acceptance", "Acceptance criteria", "later", /\b(?:appr
 const audience = item("audience", "Target audience", "important", /\b(?:audience|for (?:kids|children|students|women|men|teenagers))\b/i, "Who is it for?");
 
 const RUBRICS: Record<ProjectType, Item[]> = {
+  ...(Object.fromEntries(DOMAIN_TYPES.map((t) => [t, DOMAINS[t].items])) as Record<ProjectDomain, Item[]>),
   website: [
     item("page_count", "Page count", "dealbreaker", NEVER, "How many pages in total?", "number"),
     item("page_names", "Page names", "important", NEVER, "Which pages do you need?", "text", "page"),
@@ -114,10 +117,14 @@ const blank = { relatedIds: [], detectedBy: "rules" as const, needsReview: false
 /** Adds the decisions this type of project needs. Something mentioned but not decided becomes Unclear, with its quote. */
 export function missing(type: ProjectType, messages: Message[], found: Requirement[]): Requirement[] {
   return RUBRICS[type].flatMap((i): Requirement[] => {
-    if (found.some((r) => r.category === i.category || (r.quote && i.mention.test(r.quote)))) return [];
+    if (found.some((r) => r.category === i.category || i.also?.includes(r.category) || (r.quote && i.mention.test(r.quote)))) return [];
     const common = { ...blank, title: i.title, category: i.category, clarificationQuestion: i.question, priority: i.priority };
-    for (const m of messages) for (const c of split(m.text)) if (i.mention.test(c.text))
-      return [{ ...common, id: m.id + ":" + i.category + ":mentioned", status: "unclear", description: c.text, quote: c.text, messageId: m.id, start: c.start, end: c.end }];
+    for (const m of messages) for (const c of split(m.text)) if (i.mention.test(c.text)) {
+      // Larger briefs have long sentences, so only the part between the commas is quoted.
+      const part = isDomain(type) ? [...c.text.matchAll(/(?:[^,]|,(?=\d))+/g)].find((x) => i.mention.test(x[0])) : undefined;
+      const quote = part ? part[0].trim() : c.text, start = c.start + (part ? part.index + part[0].indexOf(quote) : 0);
+      return [{ ...common, id: m.id + ":" + i.category + ":mentioned", status: "unclear", description: c.text, quote, messageId: m.id, start, end: start + quote.length }];
+    }
     return [{ ...common, id: type + "." + i.key, status: "missing", description: i.title, quote: null, messageId: null, start: null, end: null }];
   });
 }

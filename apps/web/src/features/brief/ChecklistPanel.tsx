@@ -1,12 +1,12 @@
 import { Trash2 } from 'lucide-react'
 import { useBrief, type Project } from '../../store'
-import { GROUPS } from './exportText'
+import { groupsOf } from './exportText'
 import { AddLine, Button, Card, EditableText, Tag } from './kit'
 
 const HELP = { freelancer: 'Work you have agreed to do.', client: 'Things the client has said they will provide.', clarification: 'These clear by themselves when the client’s reply settles them.', acceptance: 'How both sides will know the work is finished. Suggestions count only after you approve them.' }
 export function ChecklistPanel({ p }: { p: Project }) {
   const { toggleChecklist, editChecklist, approveChecklist, addChecklist, removeChecklist } = useBrief.getState()
-  return <div className="space-y-4">{GROUPS.map(([g, title]) => {
+  return <div className="space-y-4">{groupsOf(p).map(([g, title]) => {
     const items = p.checklist.filter(i => i.group === g)
     return <Card key={g} title={title}>
       <p className="-mt-2 mb-3 text-sm text-slate-600">{HELP[g]}</p>

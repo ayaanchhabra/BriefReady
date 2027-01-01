@@ -1,7 +1,13 @@
 export type Status = "confirmed" | "unclear" | "missing";
 export type DetectedBy = "rules" | "classifier" | "llm" | "user";
 export type ProjectType = "website" | "mobile_app" | "graphic_design" | "video_editing"
-  | "content_writing" | "photography" | "social_media" | "other";
+  | "content_writing" | "photography" | "social_media" | "other" | ProjectDomain;
+/** Larger projects, run by a team and not by one freelancer. */
+export type ProjectDomain =
+  | "urban_planning" | "infrastructure" | "construction" | "energy_water" | "manufacturing" | "healthcare" | "public_service"
+  | "marketing" | "product_launch" | "enterprise_software" | "data_ai" | "cybersecurity" | "hr_training" | "process_change"
+  | "office_setup" | "supply_chain" | "strategy_research"
+  | "architecture_interior" | "events" | "education" | "social_impact";
 export type Priority = "dealbreaker" | "important" | "later";
 
 export interface Message { id: string; kind: "original" | "reply" | "change_request"; order: number; text: string; createdAt: string; }
