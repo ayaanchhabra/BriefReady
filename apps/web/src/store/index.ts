@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware'
 import { merge, type DeepResult } from '@briefready/nlp-engine'
+import { ourPart, withOurWords } from './logic/ourWords'
 import type { ChecklistItem, Decision, HistoryEntry, Message, ProjectType, Question, Requirement, ScopeChange } from '@briefready/shared'
 import type { Analyze, HistoryEvent, NodeState, Party, Project, SectionKey } from './logic/types'
 import { reconcile, syncQuestions } from './logic/reconcile'
@@ -12,6 +13,7 @@ import { snapshotOf } from './logic/versions'
 import { normal } from './logic/topics'
 
 export type * from './logic/types'
+export { withOurWords } from './logic/ourWords'
 
 let analyze: Analyze = () => { throw new Error('Call configureStore({ analyze }) once when the app starts.') }
 /** Person A's app wiring passes the engine in here, so the store never imports it directly. */
@@ -48,9 +50,17 @@ const settle = (p: Project): Project => {
 const patchReq = (p: Project, id: string, patch: Partial<Requirement>): Project => ({ ...p, requirements: p.requirements.map(r => (r.id === id ? { ...r, ...patch, id } : r)) })
 const active = (p: Project) => p.messages.filter(m => m.kind !== 'change_request' && !p.archivedMessageIds.includes(m.id))
 const lastOrder = (p: Project) => Math.max(0, ...p.messages.map(m => m.order))
-const addMessage = (p: Project, kind: Message['kind'], text: string): [Project, Message] => {
-  const m: Message = { id: uid('msg'), kind, order: lastOrder(p) + 1, text, createdAt: now() }
+const addMessage = (p: Project, kind: Message['kind'], text: string, ours?: string[]): [Project, Message] => {
+  const m: Message = { id: uid('msg'), kind, order: lastOrder(p) + 1, text, createdAt: now(), ...(ours ? { ours } : {}) }
   return [{ ...p, messages: [...p.messages, m] }, m]
+}
+/** A direct answer about the date, the budget or the number of pages replaces every other value that was found, and ends their contradictions. */
+const dropOlder = (p: Project, r: Requirement): Project => {
+  if (!['deadline', 'budget', 'page_count'].includes(r.category)) return p
+  const same = p.requirements.filter(x => x.category === r.category && x.quote !== null)
+  const touched = (e: { messageId: string; start: number; end: number }) => same.some(x => x.messageId === e.messageId && x.start! < e.end && x.end! > e.start)
+  const older = same.filter(x => x.id !== r.id).map(x => x.id)
+  return { ...p, requirements: p.requirements.filter(x => !older.includes(x.id)), removedIds: [...p.removedIds, ...older], contradictions: p.contradictions.map(c => (c.state === 'open' && touched(c.evidenceA) && touched(c.evidenceB) ? { ...c, state: 'resolved' as const } : c)) }
 }
 /** Our own engine always runs. A saved Deep Check is joined to it again each time. */
 const reanalyse = (p: Project) => {
@@ -220,7 +230,10 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
         // Two statements in the client's own words. The one not chosen no longer counts as confirmed.
         const c = p.contradictions.find(x => x.id === id)
         const lost = c && (choose === 'later' ? c.evidenceA : c.evidenceB)
-        const hit = lost ? p.requirements.filter(r => r.messageId === lost.messageId && r.start! < lost.end && r.end! > lost.start) : []
+        const at = (e: typeof lost) => e ? p.requirements.filter(r => r.messageId === e.messageId && r.start! < e.end && r.end! > e.start) : []
+        const hit = at(lost), won = at(c && (choose === 'later' ? c.evidenceB : c.evidenceA))
+        // "15 March, actually no, ASAP": the date was only in doubt because of the other one.
+        if (won.length === 1 && VALUE.has(won[0].category) && won[0].needsReview && won[0].status === 'unclear' && !needsValue(won[0])) next = patchReq({ ...next, corrections: { ...next.corrections, [won[0].id]: { ...next.corrections[won[0].id], status: 'confirmed', needsReview: false } } }, won[0].id, { status: 'confirmed', needsReview: false })
         if (hit.length === 1) next = { ...next, removedIds: [...next.removedIds, hit[0].id] }
         else for (const r of hit) next = patchReq({ ...next, corrections: { ...next.corrections, [r.id]: { ...next.corrections[r.id], status: 'unclear', needsReview: true } } }, r.id, { status: 'unclear', needsReview: true })
       } else next = { ...next, overrides: { ...next.overrides, [target.id]: { patch: next.overrides[target.id]?.patch ?? {}, afterOrder: lastOrder(p), basis: next.overrides[target.id]?.basis ?? 'client_reply' } } }
@@ -240,7 +253,7 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       if (!given.length) return p
       let text = ''
       const spots = given.map(({ q, answer }) => { text += `${text ? '\n\n' : ''}${q.text}\n`; const start = text.length; text += answer; return { q, answer, start, end: text.length } })
-      const [added, m] = addMessage(p, 'reply', text)
+      const [added, m] = addMessage(p, 'reply', text, given.map(({ q, answer }) => ourPart(q, answer)))
       let next = added
       const notes: Note[] = [{ type: 'reply', text: `${messageLabel(m.id, added.messages)} imported from the client’s check-in`, messageId: m.id }]
       for (const { q, answer, start, end } of spots) {
@@ -258,11 +271,13 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
           continue
         }
         if (kept && normal(answer) === 'yes') {
+          next = dropOlder(next, r)
           const yes: Partial<Requirement> = { status: 'confirmed', needsReview: false }
           next = patchReq({ ...next, overrides: { ...next.overrides, [r.id]: { patch: yes, afterOrder: m.order, basis: 'client_answer' } } }, r.id, yes)
           notes.push({ type: 'resolved', text: `The client confirmed “${r.quote}” as the ${r.title.toLowerCase()}`, requirementId: r.id, messageId: m.id })
           continue
         }
+        next = dropOlder(next, r)
         const patch: Partial<Requirement> = { status: 'confirmed', quote: answer, description: answer, messageId: m.id, start, end, needsReview: false, ...(q.type === 'yes_no' && answer === 'No' && r.quote && ['constraint', 'deliverable'].includes(r.category) ? { category: 'exclusion' } : {}) }
         next = patchReq({ ...next, overrides: { ...next.overrides, [r.id]: { patch, afterOrder: m.order, basis: 'client_answer' } } }, r.id, patch)
         notes.push({ type: 'resolved', text: `${messageLabel(m.id, added.messages)} settled “${r.title}”: “${answer}”`, requirementId: r.id, messageId: m.id })
@@ -400,7 +415,8 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       return withVersion(log(back, { type: 'restored', text: `Version ${number} restored as a draft. Every message is still in the history.` }), `Restored from version ${number}`)
     }),
   }
-}, { name: NAME, version: 1, storage: createJSONStorage(() => storage), partialize: s => ({ project: s.project, cleared: s.cleared }) as StoreState }))
+}, { name: NAME, version: 2, storage: createJSONStorage(() => storage),
+  migrate: (saved) => { const s = saved as Pick<StoreState, 'project' | 'cleared'>; return { ...s, project: s.project && withOurWords(s.project), cleared: s.cleared && withOurWords(s.cleared) } as StoreState }, partialize: s => ({ project: s.project, cleared: s.cleared }) as StoreState }))
 
 /** Keeps pages that are open in other tabs up to date with this project. */
 export const syncTabs = () => window.addEventListener('storage', e => {

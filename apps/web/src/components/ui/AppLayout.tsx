@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight, Puzzle, X } from "lucide-react";
 import { useEffect, useRef, type MouseEvent } from "react";
 import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
-import { closeInfo, closeTo, pageOf, placeKey, WORKSPACE } from "@/app/pages";
+import { closeInfo, closeTo, isKnown, pageOf, placeKey, WORKSPACE } from "@/app/pages";
 import { useBrief } from "@/store";
 import { Link } from "./Link";
 import { Logo } from "./Logo";
@@ -23,7 +23,7 @@ export function AppLayout() {
   const nav = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    document.title = TITLES[pathname] ? `${TITLES[pathname]} | BriefReady` : "BriefReady: agree before you build";
+    document.title = TITLES[pathname] ? `${TITLES[pathname]} | BriefReady` : !isKnown(pathname) ? "Page not found | BriefReady" : "BriefReady: agree before you build";
     // On a phone the menu scrolls sideways, so bring the open page into view.
     const bar = nav.current, item = bar?.querySelector<HTMLElement>("[aria-current=page]");
     if (bar && item) bar.scrollLeft = item.offsetLeft - (bar.clientWidth - item.offsetWidth) / 2;

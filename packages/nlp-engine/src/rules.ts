@@ -4,7 +4,7 @@ import { classify, type Classifier, type Label } from "./classifier";
 import { findDomains, isDomain, partsOf } from "./domains";
 import { findVague } from "./lexicon";
 import { split } from "./split";
-import { POLITE, scopes, type Scope } from "./scope";
+import { CORRECTION, POLITE, scopes, type Scope } from "./scope";
 
 const N = "(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch)";
 const re = (source: string) => new RegExp("(?<![\\p{L}\\p{N}])(?:" + source + ")(?![\\p{L}\\p{N}])", "giu");
@@ -12,8 +12,10 @@ const re = (source: string) => new RegExp("(?<![\\p{L}\\p{N}])(?:" + source + ")
 const DUTY_VERB = "(?:send|share|provide|give|write|handle|upload|supply|arrange|buy|manage|maintain|prepare|take care of|pay for|host|bring|invite|record|select|choose|hire|enter|update|check|pick)";
 const CLIENT_DUTY = re("(?:i|we)(?:['\u2019]ll| will| shall| can|['\u2019]m going to) (?:also )?" + DUTY_VERB + "|(?:i|we) (?:already |will )?(?:provide|bring|pay for|own|handle|supply)|(?:my|our) \\p{L}+(?: \\p{L}+)? will " + DUTY_VERB + "|is on (?:us|me)|(?:de |bhej )?(?:dunga|dungi|denge)|bhej denge");
 const FREELANCER_DUTY = re("you(?:['\u2019]ll| will| should| must| need to| have to)? (?:also )?" + DUTY_VERB + "|please " + DUTY_VERB + "|(?:aap|tum)(?: \\p{L}+){1,4} (?:karoge|karna|doge|dena)");
-const NUM = "\\d+(?:,\\d+)*(?:\\.\\d+)?", BIG = "(?:k|lakhs?|lacs?|crores?|cr|million|mn|billion|bn|m)";
-const BUDGET = re("(?:budget[^,.\\n]{0,20}?)?(?:(?:\u20B9|\\$|\u20AC|\u00A3|rs\\.?|inr|usd|eur|gbp|aed)\\s?" + NUM + "(?:\\s?" + BIG + ")?|" + NUM + "k?\\s?(?:" + BIG + " )?(?:rupees|rs|inr|dollars|usd|euros?)|" + NUM + "\\s?(?:lakhs?|lacs?|crores?|cr)(?! (?:people|users|citizens|families|customers|patients|students|farmers|units|litres|trees|homes|voters)))|budget[^,.\\n\\d]{0,25}" + NUM + "(?:\\s?" + BIG + ")?|(?:spend|pay|limit is|not more than|not exceed|cost more than|set aside)(?: up to| around| about)? (?:\\d+(?:,\\d+)*k|\\d[\\d,]{2,})|\\d+k (?:a|per) (?:month|week|\\p{L}+)|(?:limit is|under|up to) \\d+k|\\d{3,} per (?:episode|post|article|page|photo|product|piece|video|month|week)");
+const NUM = "\\d+(?:,\\d+)*(?:\\.\\d+)?", BIG = "(?:k|thousand|hazaa?r|lakhs?|lacs?|crores?|cr|million|mn|billion|bn|m)";
+/** "5 lakh followers" counts people or things. It is not money. */
+const COUNTED = "(?! (?:\\p{L}+ )?(?:people|log|users|citizens|families|customers|patients|students|farmers|units|litres|trees|homes|voters|followers|subscribers|visitors|views|members|downloads|orders|products|items|words|copies|km|steps))";
+const BUDGET = re("(?:budget[^,.\\n]{0,20}?)?(?:(?:\u20B9|\\$|\u20AC|\u00A3|rs\\.?|inr|usd|eur|gbp|aed)\\s?" + NUM + "(?:\\s?" + BIG + ")?|" + NUM + "k?\\s?(?:" + BIG + " )?(?:rupees|rs|inr|dollars|usd|euros?)|" + NUM + "\\s?(?:thousand|hazaa?r|lakhs?|lacs?|crores?|cr)" + COUNTED + ")|budget[^,.\\n\\d]{0,25}" + NUM + "(?:\\s?" + BIG + ")?|(?:spend|pay|limit is|not more than|not exceed|cost more than|set aside)(?: up to| around| about)? (?:\\d+(?:,\\d+)*k|\\d[\\d,]{2,})|\\d+k (?:a|per) (?:month|week|\\p{L}+)|(?:limit is|under|up to) \\d+k|\\d+k max(?:imum)?|max(?:imum)? \\d+k|\\d{3,} per (?:episode|post|article|page|photo|product|piece|video|month|week)");
 const NOT_HAVING = /\b(?:don['\u2019]?t|do not) have\b|\bnahin? hai\b/i;
 const SMALL_TALK = /\b(?:no|not a) (?:problem|rush|worries|issue|hurry)\b|\b(?:don['\u2019]?t|do not) worry\b|^\s*(?:no|nahi|not)\s*$|\b(?:i am|i['\u2019]m|we are|we['\u2019]re) not\b|\bquick (?:one|question|reply|response|call|note|chat)\b/i;
 const DATE_CUE = /\b(?:by|before|deadline|due|need|needed|launch|live|ready|deliver\w*|finish\w*|complete\w*|within|in|till|until|tak|chah?iye|date)\b/i;
@@ -25,7 +27,7 @@ const BARE_PRICE = re("(?<=\\b(?:for|in|at|under|around|about|upto|up to|max(?:i
 const OPEN_BUDGET = /\bbudget\b/i, OPEN_DATE = /\b(?:deadline|due date|launch date|delivery date)\b/i;
 /** A time limit that is not a calendar date. */
 const SPAN = "(?:" + N + "|a|an)(?:\\s?(?:-|to)\\s?\\d+)?[- ]?";
-const TIME_LIMIT = re("(?:not (?:take )?(?:more|longer) than|within|in|under|less than|at most|max(?:imum)?) " + SPAN + "(?:days?|weeks?|months?)|" + SPAN + "(?:din|dino|hafte|hafton|mahine|mahino)(?: (?:mein|me|ke andar|tak))");
+const TIME_LIMIT = re("(?:not (?:take )?(?:more|longer) than|within|in|under|less than|at most|max(?:imum)?) " + SPAN + "(?:days?|weeks?|months?)|" + SPAN + "(?:din|dino|hafte|hafton|mahine|mahino)(?: (?:mein|me|ke andar|tak))|(?:agle|isi?|aane wale) (?:hafte|mahine|saal)(?: (?:ke andar|ke end tak|se pehle|mein|me|tak))?|(?:kal|parson?) tak");
 const MONTH = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
 const DAYS = { jan: 31, feb: 29, mar: 31, apr: 30, may: 31, jun: 30, jul: 31, aug: 31, sep: 30, oct: 31, nov: 30, dec: 31 } as Record<string, number>;
 const WRITTEN_DATE = new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? " + MONTH + "\\b(?:,? 20\\d\\d)?|\\b" + MONTH + " (\\d{1,2})(?:st|nd|rd|th)?\\b(?:,? 20\\d\\d)?", "gi");
@@ -33,6 +35,30 @@ const WRITTEN_DATE = new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?(?: of)? " + MONTH
 const impossibleDates = (text: string) => [...text.matchAll(WRITTEN_DATE)].filter((m) => { const day = Number(m[1] ?? m[4]), month = (m[2] ?? m[3]).toLowerCase(); return day < 1 || day > DAYS[month]; }).map((m) => ({ quote: m[0], index: m.index }));
 /** Somebody else's product is described here. What they have is not what this client asked for. */
 const OTHERS = /\b(?:competitors?|competition|rivals?|other (?:companies|shops|brands|businesses|sites?|websites?|apps?))\b[^.!?\n]*?\b(?:has|have|had|offers?|uses?|provides?|sells?|does|do)\b/i;
+
+/** What somebody else paid, or what an older website cost, is not this client's budget. It ends where the client speaks about the own money. */
+const REST = "(?:(?!\\b(?:but|lekin|par)\\b|\\band (?:my|our|i|we|the|budget)\\b)(?:[^,;!?.\\r\\n]|[.,](?=\\d)))*";
+const KNOWN = "(?:friend|cousin|brother|sister|neighbou?r|uncle|aunt|colleague|relative|competitor)s?(?:['\u2019]s?)?";
+const OTHER_PRICE = re("(?:(?:(?:my|our|a|his|her|their|one|some) (?:\\p{L}+ )?" + KNOWN + "|(?:another|other|one|some) (?:agency|developer|designer|freelancer|company|vendor|person|guy)|someone|somebody|(?:my|our|the) (?:last|old|previous|earlier|existing|current) \\p{L}+)(?![\\p{L}])" + REST.replace(")*", ")*?") + "\\b(?:costs?|paid|pays|spent|charged|charges|quoted|asked for)\\b|(?:(?:mere|meri|humare|hamare|ek) )?(?:dost|bhai|padosi) (?:ki|ka|ke|ne)\\b)(?=" + REST + "\\d)" + REST);
+/** "It should not be slow" asks for something good. It leaves nothing out. */
+const FLAW = "(?:slow|boring|complicated|complex|confusing|heavy|ugly|dull|old[- ]fashioned|outdated|cluttered|crowded|messy|hard|difficult|laggy|buggy|blurry|generic|too \\p{L}+)";
+const QUALITY = re("(?:not|\\p{L}+n['\u2019]?t)(?: \\p{L}+){0,3}? (?:be|look|feel|seem|sound|get|become|make (?:it|this|the \\p{L}+)|want (?:it|this|a|an|anything))(?: (?:very|so|a|an|at all|look|feel|be))? " + FLAW + "|" + FLAW + " (?:nahin?|na) (?:ho|hona|lage|lagna|dikhe)(?: (?:chah?iye|chah?iye\\.))?");
+const LOOKS_CHEAP = /\b(?:look|feel|seem) (?:very |so |too )?cheap\b/i;
+/** "Our logo is ready but photos are not." */
+const ASSET = "(?:(?:the|our|my|all|all the|all our) )?(?:\\p{L}+ )?(?:logo|photos?|pictures?|images?|videos?|footage|content|text|copy|branding|domain|hosting|menu|brochures?)";
+const HAS_ASSET = re("(?<=^|, )(?:" + ASSET + " (?:is|are) (?:already |all |also )?(?:ready|done|available|finished|with (?:me|us))|(?:we|i) already have " + ASSET + ")(?=$|,)");
+const NO_ASSET = new RegExp("^" + ASSET + " (?:(?:is|are) not|isn['\u2019]?t|aren['\u2019]?t)(?: yet)?( (?:ready|done|available|finished))?(?: yet)?$", "iu");
+/** One answer each, so a later value in the same message can take back an earlier one. */
+const ONE_VALUE = ["deadline", "budget", "page_count"];
+
+/** Pairs like "15 March" and "ASAP" in "by 15 March, actually no, ASAP". */
+export function corrected(text: string, found: Requirement[]): [Requirement, Requirement][] {
+  return [...text.matchAll(CORRECTION)].flatMap((m) => ONE_VALUE.flatMap((category): [Requirement, Requirement][] => {
+    const values = found.filter((r) => r.category === category && r.start !== null), end = m.index + m[0].length;
+    const before = values.filter((r) => r.end! <= m.index && m.index - r.end! < 40).at(-1), after = values.find((r) => r.start! >= end && r.start! - end < 60);
+    return before && after ? [[before, after]] : [];
+  }));
+}
 
 /** The day of a wedding or a shoot is not always the day the work is due. */
 const EVENT_DATE = /\b(?:photographer|photo ?shoot|shoot|wedding|event|ceremony|function|party)\b/i, DUE = /\b(?:by|before|deadline|due|deliver\w*|ready|need it)\b/i;
@@ -63,6 +89,7 @@ const FACTS: [string, string | null, RegExp][] = [
   ["concepts", "Concepts", re(N + " (?:logo |design )?(?:concepts?|options)")],
   ["revision_limit", "Revision limit", re("(?:" + N + "|unlimited) (?:rounds? of )?(?:revisions?|changes|corrections)(?: rounds?)?")],
   ["formats", "File format", re("png|svg|pdf|jpe?g|mp4|mov|psd|ai files?")],
+  ["constraint", null, re("(?:in )?(?:both )?(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|urdu)(?:(?:,| and| &| aur| or)+ (?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|urdu))+(?: both| dono)?(?: languages?)?")],
   ["constraint", null, re("wordpress|shopify|wix|woocommerce|react native|flutter|figma|photoshop|in (?:both )?(?:hindi|english|marathi|tamil|telugu|bengali|gujarati|punjabi|urdu)")],
   ["design", "Colours", re("(?:(?:light|dark|pastel|navy|royal|sky|bright|deep) )?(?:black|white|blue|green|red|yellow|orange|pink|purple|brown|gold|golden|silver|grey|gray|cream|beige|maroon|navy|teal)(?:(?:,| and| &| aur)+ (?:(?:light|dark|pastel|navy|royal|sky|bright|deep) )?(?:black|white|blue|green|red|yellow|orange|pink|purple|brown|gold|golden|silver|grey|gray|cream|beige|maroon|navy|teal))* (?:colou?rs?|theme|palette|colou?r scheme)|(?:pastel|bright|dark|light|earthy|neutral|brand) colou?rs?")],
   ["content", null, re("photos?|images?|pictures?|testimonials?|captions?|voice ?over|background music")],
@@ -96,8 +123,8 @@ const STARTS = /\b(?:starts?|begins?|kick[- ]?off)\b/i;
 /** "2-3 options" and "20-25k" are one answer, so the quote keeps both numbers. */
 function widen(text: string, at: number, quote: string): { at: number; quote: string; range: boolean } {
   if (!/\d/.test(quote)) return { at, quote, range: false };
-  const before = /^\D{0,3}\d/.test(quote) ? /(?:(?:\u20B9|\$|rs\.?|inr|usd)\s?)?\d[\d,]*(?:\.\d+)?\s?(?:k|lakhs?|crores?|million|billion)?\s?(?:-|\u2013|to|or)\s?$/i.exec(text.slice(0, at))?.[0] ?? "" : "";
-  const after = /\d\s?(?:k|lakhs?|crores?|million|billion)?$/i.test(quote) ? (/\bbetween\b/i.test(text.slice(0, at + quote.length)) ? /^\s?(?:-|\u2013|to|or|and)\s?(?:(?:\u20B9|\$|rs\.?)\s?)?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|lakhs?|lacs?|crores?|cr|million|billion|rupees|rs))?(?![\p{L}\d])/iu : /^\s?(?:-|\u2013|to|or)\s?(?:(?:\u20B9|\$|rs\.?)\s?)?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|lakhs?|lacs?|crores?|cr|million|billion|rupees|rs))?(?![\p{L}\d])/iu).exec(text.slice(at + quote.length))?.[0] ?? "" : "";
+  const before = /^\D{0,3}\d/.test(quote) ? /(?:(?:\u20B9|\$|rs\.?|inr|usd)\s?)?\d[\d,]*(?:\.\d+)?\s?(?:k|thousand|hazaa?r|lakhs?|crores?|million|billion)?\s?(?:-|\u2013|to|or)\s?$/i.exec(text.slice(0, at))?.[0] ?? "" : "";
+  const after = /\d\s?(?:k|thousand|hazaa?r|lakhs?|crores?|million|billion)?$/i.test(quote) ? (/\bbetween\b/i.test(text.slice(0, at + quote.length)) ? /^\s?(?:-|\u2013|to|or|and)\s?(?:(?:\u20B9|\$|rs\.?)\s?)?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|thousand|hazaa?r|lakhs?|lacs?|crores?|cr|million|billion|rupees|rs))?(?![\p{L}\d])/iu : /^\s?(?:-|\u2013|to|or)\s?(?:(?:\u20B9|\$|rs\.?)\s?)?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|thousand|hazaa?r|lakhs?|lacs?|crores?|cr|million|billion|rupees|rs))?(?![\p{L}\d])/iu).exec(text.slice(at + quote.length))?.[0] ?? "" : "";
   return { at: at - before.length, quote: before + quote + after, range: !!(before || after) };
 }
 const TITLES: Record<string, string> = { deadline: "Deadline", budget: "Budget", design: "Design preference", mobile_responsive: "Mobile support" };
@@ -205,14 +232,19 @@ export function extract(message: Message, classifier: Classifier | null = null, 
 
   // "Our competitor has a login" describes somebody else, so ask instead of adding a login.
   const clauses = split(message.text), background: Span[] = [];
-  for (const s of message.text.matchAll(/[^\r\n.!?]+/g)) if (OTHERS.test(s[0])) {
+  const prices = [...message.text.matchAll(OTHER_PRICE)].map((m) => ({ start: m.index, end: m.index + m[0].trimEnd().length, quote: m[0].trimEnd() }));
+  for (const b of prices) {
+    push({ text: b.quote, start: b.start, end: b.end, kind: "unsure" }, -1, "constraint", b.start, b.quote, { title: "Somebody else's price", question: "Is \u201C" + brief(b.quote) + "\u201D only an example, or is it close to your budget?" });
+    taken.push(b);
+  }
+  for (const s of message.text.matchAll(/[^\r\n.!?]+/g)) if (OTHERS.test(s[0]) && !prices.some((p) => p.start < s.index + s[0].length && p.end > s.index)) {
     const quote = s[0].trim(), start = s.index + s[0].indexOf(quote);
     background.push({ start, end: start + quote.length, quote });
   }
   for (const b of background) push({ text: b.quote, start: b.start, end: b.end, kind: "unsure" }, -1, "constraint", b.start, b.quote, { title: "What others have", question: "Do you want the same as in \u201C" + brief(b.quote) + "\u201D, or should we leave it out?" });
 
   clauses.forEach((clause, index) => {
-    if (background.some((b) => clause.start < b.end && clause.end > b.start)) return;
+    if (background.some((b) => clause.start < b.end && clause.end > b.start) || prices.some((b) => b.start <= clause.start && b.end >= clause.end)) return;
     for (const scope of scopes(clause)) {
       const text = scope.text;
       if (SMALL_TALK.test(text)) continue;
@@ -220,10 +252,26 @@ export function extract(message: Message, classifier: Classifier | null = null, 
       const wide = (pattern: RegExp) => each(pattern).map((m) => { const w = widen(text, m.start - scope.start, m.quote); return { quote: w.quote, start: scope.start + w.at, range: w.range }; });
       const which = (m: { quote: string; range: boolean }) => m.range ? { unclear: true, question: "Which number should we plan for: \u201C" + m.quote + "\u201D?" } : {};
 
+      // "Maybe 80k max" is a doubt about the amount, not a part to build or to leave out.
+      if (scope.kind === "unsure" && text.split(/\s+/).length <= 6) {
+        const doubt = wide(BUDGET)[0];
+        if (doubt) { push(scope, index, "budget", scope.start, text, { unclear: true, question: "What is the most you want to spend?" }); continue; }
+      }
       if (scope.kind === "unsure") { push(scope, index, "constraint", scope.start, text, { title: capital(text) }); continue; }
       if (scope.kind === "excluded") {
+        const open = NO_ASSET.exec(text);
+        // "Photos are not" needs the "ready" from the part before it. After "a logo is needed" it is an exclusion.
+        if (open && (open[1] || (index > 0 && clauses[index - 1].text.search(HAS_ASSET) >= 0))) {
+          const what = text.replace(/ (?:is|are|isn|aren).*$/i, "").replace(/^(?:all )?(?:the |our |my )?/i, "").toLowerCase();
+          push(scope, index, "content", scope.start, text, { unclear: true, title: capital(what), question: "When will the " + what + " be ready?" });
+          continue;
+        }
         // "Don't make it too expensive" is a vague budget, not something to leave out.
         const price = findVague(text).find((h) => h.entry.category === "budget");
+        if (LOOKS_CHEAP.test(text) || (!price && text.search(QUALITY) >= 0)) {
+          push(scope, index, "constraint", scope.start, text, { unclear: true, title: capital(text), question: /\b(?:slow|laggy|heavy)\b/i.test(text) ? "How will you check that it is fast enough?" : "What would make it right for you: \u201C" + brief(text) + "\u201D?" });
+          continue;
+        }
         if (price) { push(scope, index, "budget", scope.start + price.start, price.phrase, { unclear: true, question: price.entry.question }); continue; }
         // "No budget limit", "no deadline" and "the budget is not fixed yet" leave the decision open. They do not leave anything out.
         if (OPEN_BUDGET.test(text) && !/\d/.test(text)) { push(scope, index, "budget", scope.start, text, { unclear: true, question: "What is the most you want to spend?" }); continue; }
@@ -231,6 +279,11 @@ export function extract(message: Message, classifier: Classifier | null = null, 
         if (message.kind === "original" && REMOVE_WORK.test(text)) { push(scope, index, "feature", scope.start, text, { title: capital(text) }); continue; }
         push(scope, index, NOT_HAVING.test(text) ? "constraint" : "exclusion", scope.start, text, { title: capital(text) });
         continue;
+      }
+
+      for (const m of each(HAS_ASSET)) if (free(m.start, m.start + m.quote.length)) {
+        push(scope, index, "client_responsibility", m.start, m.quote, { title: capital(m.quote) });
+        taken.push({ start: m.start, end: m.start + m.quote.length });
       }
 
       const client = text.search(CLIENT_DUTY) >= 0, freelancer = !ASKING.test(text) && text.search(FREELANCER_DUTY) >= 0;
@@ -249,7 +302,10 @@ export function extract(message: Message, classifier: Classifier | null = null, 
       }
 
       const budgets = wide(BUDGET);
-      for (const m of budgets) if (free(m.start, m.start + m.quote.length)) { push(scope, index, "budget", m.start, m.quote, which(m)); taken.push({ start: m.start, end: m.start + m.quote.length }); }
+      for (const m of budgets) if (free(m.start, m.start + m.quote.length)) {
+        // "Budget 40" is a whole budget in no country, so a "k" or "hazaar" is probably missing.
+        const tiny = !m.range && /^\D*\d{1,2}$/.test(m.quote) && !/[\u20B9$\u20AC\u00A3]|\b(?:rs|inr|usd|eur|gbp|aed)\b/i.test(m.quote);
+        push(scope, index, "budget", m.start, m.quote, tiny ? { unclear: true, question: "Is \u201C" + m.quote + "\u201D the full amount, or is it in thousands?" } : which(m)); taken.push({ start: m.start, end: m.start + m.quote.length }); }
 
       if (!budgets.length && !domain) for (const m of each(BARE_PRICE)) if (free(m.start, m.start + m.quote.length)) { push(scope, index, "budget", m.start, m.quote, { unclear: true, question: "Is \u201C" + m.quote + "\u201D your budget?" }); taken.push({ start: m.start, end: m.start + m.quote.length }); }
 
@@ -338,6 +394,10 @@ export function extract(message: Message, classifier: Classifier | null = null, 
       else if (classifier && nothing) suggest(classifier, scope, index);
     }
   });
+
+  // The client took this back, so it is not settled until somebody chooses.
+  const ASK: Record<string, string> = { deadline: "What exact delivery date do you need?", budget: "What is the most you want to spend?", page_count: "How many pages in total?" };
+  for (const [before] of corrected(message.text, [...found].sort((a, b) => a.start! - b.start!))) Object.assign(before, { status: "unclear", needsReview: true, clarificationQuestion: ASK[before.category] });
 
   return found
     .map(({ clause, ...r }) => ({ ...r, relatedIds: clause < 0 ? [] : found.filter((o) => o.clause === clause && o.id !== r.id).map((o) => o.id) }))

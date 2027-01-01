@@ -10,7 +10,9 @@ export type ProjectDomain =
   | "architecture_interior" | "events" | "education" | "social_impact";
 export type Priority = "dealbreaker" | "important" | "later";
 
-export interface Message { id: string; kind: "original" | "reply" | "change_request"; order: number; text: string; createdAt: string; }
+export interface Message { id: string; kind: "original" | "reply" | "change_request"; order: number; text: string; createdAt: string;
+  /** Parts of the text that we wrote ourselves: our questions, and the choices we offered. They are never read as the client's words. */
+  ours?: string[]; }
 export interface Evidence { messageId: string; start: number; end: number; quote: string; }
 
 export interface Requirement {
@@ -18,6 +20,8 @@ export interface Requirement {
   quote: string | null; messageId: string | null; start: number | null; end: number | null;
   clarificationQuestion: string | null; priority: Priority; relatedIds: string[];
   detectedBy: DetectedBy; confidence?: number; needsReview: boolean;
+  /** The other places where the client said the same thing again. */
+  also?: Evidence[];
 }
 export interface Question {
   id: string; requirementId: string; text: string;

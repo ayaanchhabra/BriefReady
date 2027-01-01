@@ -12,11 +12,11 @@
       "confirmedRecall": 75.6,
       "unclearPrecision": 52.4,
       "unclearRecall": 95.5,
-      "rightKind": 91.8,
+      "rightKind": 92.3,
       "nothingFound": 13.7,
       "missingFound": 84.4,
       "invented": 2,
-      "averageMs": 8.2
+      "averageMs": 8.5
     },
     {
       "engine": "Our rules + classifier",
@@ -24,11 +24,11 @@
       "confirmedRecall": 77.7,
       "unclearPrecision": 47.8,
       "unclearRecall": 95.5,
-      "rightKind": 92,
+      "rightKind": 92.5,
       "nothingFound": 11,
       "missingFound": 84.4,
       "invented": 2,
-      "averageMs": 1.8
+      "averageMs": 2.3
     }
   ]
 }

@@ -1,11 +1,12 @@
 import type { AnalysisResult, Ambiguity, Contradiction, Evidence, Message, Requirement } from "@briefready/types";
 import { questionsFor } from "./analyze";
+import { readable } from "./readable";
 
 export type DeepResult = Pick<AnalysisResult, "requirements" | "ambiguities" | "questions" | "contradictions">;
 
 /** The quote at its given place, or at the only other place it appears. Null when the client did not write it. */
 function find(e: { messageId: string | null; start: number | null; end: number | null; quote: string | null }, messages: Message[]): Evidence | null {
-  const text = messages.find((m) => m.id === e.messageId)?.text;
+  const message = messages.find((m) => m.id === e.messageId), text = message && readable(message); // Our own questions are not a quote.
   if (!text || !e.quote) return null;
   if (e.start !== null && e.end !== null && text.slice(e.start, e.end) === e.quote) return { messageId: e.messageId!, start: e.start, end: e.end, quote: e.quote };
   const start = text.indexOf(e.quote);
@@ -50,7 +51,7 @@ export function merge(local: AnalysisResult, llm: DeepResult, corrections: Recor
     }
     const at = find(found, messages);
     if (!at) continue;
-    const overlap = out.filter((r) => r.messageId === at.messageId && r.start! < at.end && r.end! > at.start);
+    const overlap = out.filter((r) => [r, ...(r.also ?? [])].some((e) => e.messageId === at.messageId && e.start! < at.end && e.end! > at.start));
     const notes = llm.ambiguities.find((a) => a.requirementId === found.id);
 
     if (!overlap.length) {

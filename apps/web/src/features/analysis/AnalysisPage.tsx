@@ -1,7 +1,7 @@
 import type { ProjectType, Status } from "@briefready/shared";
 import { Copy, Filter } from "lucide-react";
-import { useState } from "react";
-import { otherScript, unread } from "@briefready/nlp-engine";
+import { useMemo, useState } from "react";
+import { analyze, otherScript, unread } from "@briefready/nlp-engine";
 import { Link } from "@/components/ui/Link";
 import { Badge, Button, Card, EmptyState, Select, Tabs, useToast } from "@/components/ui";
 import { TypeOptions } from "@/components/ui/TypeOptions";
@@ -44,8 +44,12 @@ function Workspace({ p }: { p: Project }) {
   const count = (s: Status) => p.requirements.filter((r) => r.status === s).length;
   const conflicts = p.contradictions.filter((c) => c.state === "open");
   const open = openQuestions(p);
-  const live = p.messages.filter((m) => m.kind !== "change_request" && !p.archivedMessageIds.includes(m.id));
-  const skipped = unread(live, p.requirements), foreign = live.some((m) => otherScript(m.text));
+  const { skipped, foreign } = useMemo(() => {
+    const live = p.messages.filter((m) => m.kind !== "change_request" && !p.archivedMessageIds.includes(m.id));
+    // A reply that repeats or contradicts a known point adds no new point, but it was understood.
+    const understood = analyze(live, { projectType: p.projectType }).requirements;
+    return { skipped: unread(live, [...understood, ...p.requirements]), foreign: live.some((m) => otherScript(m.text)) };
+  }, [p.messages, p.archivedMessageIds, p.projectType, p.requirements]);
   const shown = allQuestions ? open : open.slice(0, 5);
 
   function show(id: string) {

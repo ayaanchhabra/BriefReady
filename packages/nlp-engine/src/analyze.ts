@@ -3,6 +3,8 @@ import { CLASSIFIER, type Classifier } from "./classifier";
 import { contradictions } from "./contradictions";
 import { findVague, VAGUE } from "./lexicon";
 import { answerType, detectType, missing } from "./rubrics";
+import { readable } from "./readable";
+import { joinRepeats } from "./repeats";
 import { extract } from "./rules";
 import { verifyEvidence } from "./verify";
 
@@ -27,12 +29,13 @@ export function questionsFor(requirements: Requirement[]): Question[] {
     });
 }
 
-export function analyze(messages: Message[], options: { projectType?: ProjectType; classifier?: Classifier | null } = {}): AnalysisResult {
+export function analyze(original: Message[], options: { projectType?: ProjectType; classifier?: Classifier | null } = {}): AnalysisResult {
+  const messages = original.map((m) => (m.ours?.length ? { ...m, text: readable(m) } : m));
   const text = messages.map((m) => m.text).join("\n");
   const model = options.classifier === undefined ? CLASSIFIER : options.classifier;
   // The first look finds the type of project. The second one reads the message as that type.
   const projectType = options.projectType ?? detectType(text, messages.flatMap((m) => extract(m, null)));
-  const found = verifyEvidence(messages.flatMap((m) => extract(m, model, projectType)), messages);
+  const found = joinRepeats(verifyEvidence(messages.flatMap((m) => extract(m, model, projectType)), messages));
   const requirements = text.trim() ? [...found, ...verifyEvidence(missing(projectType, messages, found), messages)] : [];
 
   const ambiguities = found.flatMap((r) => {

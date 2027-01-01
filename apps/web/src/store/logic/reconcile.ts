@@ -1,5 +1,6 @@
 import type { AnalysisResult, Contradiction, Question, Requirement } from '@briefready/shared'
 import type { HistoryEvent, Project } from './types'
+import { repeats, saidAgain } from '@briefready/nlp-engine'
 import { guardEvidence, messageLabel } from './evidence'
 import { isSingle, normal } from './topics'
 
@@ -37,13 +38,13 @@ export function reconcile(p: Project, result: AnalysisResult): { project: Projec
     if (removed.has(r.id)) continue
     if (!isSingle(r.category)) {
       // The same thing said again in a later message is not a second point.
-      const same = [...out.values()].find(x => x.category === r.category && x.messageId !== r.messageId && !!r.quote && normal(x.quote) === normal(r.quote))
+      const same = [...out.values()].find(x => x.messageId !== r.messageId && repeats(x, r))
       if (!same) { out.set(r.id, r); continue }
       aliases[r.id] = same.id
       if (effective(same).status !== 'confirmed' && r.status === 'confirmed') {
         if (before.get(same.id)?.status !== 'confirmed') notes.push(resolved(r, same.id))
         out.set(same.id, { ...r, id: same.id })
-      }
+      } else out.set(same.id, saidAgain(same, r))
       continue
     }
 

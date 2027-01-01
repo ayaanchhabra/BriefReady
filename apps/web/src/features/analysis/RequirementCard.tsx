@@ -48,7 +48,7 @@ export function RequirementCard({ p, req, active, onActive, onOpen, onShowSource
         </span>
         <span className="mt-2 block font-medium">{req.title}</span>
         {req.quote
-          ? <span className="mt-1 block font-mono text-xs">{messageLabel(req.messageId, p.messages)}: “{req.quote}”</span>
+          ? <span className="mt-1 block font-mono text-xs">{messageLabel(req.messageId, p.messages)}: “{req.quote}”{req.also?.length ? ` (said ${req.also.length + 1} times)` : ""}</span>
           : <span className="mt-1 block text-sm text-muted">{req.status === "confirmed" ? req.description : TO_BE_CONFIRMED}</span>}
       </button>
       {related.length > 0 ? (
