@@ -20,6 +20,9 @@ export function addressOf(path: string): string {
   return p === "/start" || p === "/extension" || p === "/accuracy" || WORKSPACE.some((w) => w.to === p) ? p : "/";
 }
 
+/** False for an address that no page has, such as "/prcing". */
+export const isKnown = (path: string) => addressOf(path) !== "/" || ["/", "/index"].includes(clean(path));
+
 /** Which of the three HTML pages shows this path. */
 export function pageOf(path: string): PageName {
   const p = addressOf(path);

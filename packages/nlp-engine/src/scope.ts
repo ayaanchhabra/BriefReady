@@ -5,8 +5,10 @@ export const POLITE = "(?:(?:please|actually|also|sorry|ok(?:ay)?|so|now|then|le
 const NEGATION = new RegExp("\\b(no|not|without|don['\u2019]?t|do not|nahi|nahin)\\b(?! (?:(?:be|take|cost|last|go|run) )?(?:more|less|later|longer|over) than| exceed)|^" + POLITE + "(?:avoid|skip|leave out|remove|scrap|ditch|get rid of|take out|(?:drop|cancel|delete) (?:the|our|my|that|this|those|these|all|any|online)|drop(?= \\p{L}+ ?\\p{L}*$)(?! ?down))(?![\\p{L}-])", "iu");
 /** These contain a "no" but ask for the thing: "don't forget to add a form", "we can't do without booking". */
 const ASKS_FOR_IT = /\b(?:(?:don['\u2019]?t|do not|never|not to|without) (?:forget(?:ting)?|miss(?:ing)?|leav(?:e|ing) out|skip(?:ping)?|hesitate|fail)|(?:can['\u2019]?t|can ?not|could ?n['\u2019]?t|won['\u2019]?t|will not) (?:do|work|live|go|launch|start|manage|be done|function) without|not (?:only|just)|no(?:t)? (?:doubt|matter))\b/gi;
+/** "15 March, actually no, ASAP" takes back what was just said. It does not leave "ASAP" out. */
+export const CORRECTION = /\b(?:actually,? no|no,? wait|wait,? no|no,? sorry|sorry,? no|oh,? no|scratch that|nahin?,? nahin?)(?=\s*(?:[,.!;:\u2013-]|$))/gi;
 /** Same length, so every position stays right. */
-const hideIdioms = (text: string) => text.replace(ASKS_FOR_IT, (m) => "~".repeat(m.length));
+const hideIdioms = (text: string) => [ASKS_FOR_IT, CORRECTION].reduce((t, idiom) => t.replace(idiom, (m) => "~".repeat(m.length)), text);
 const TRAILING_NO = /\bnahin?\b/i;
 const CONDITION = /\b(if|agar)\b/i;
 const HEDGE = /\b(maybe|might|perhaps|later(?! than)|not sure|possibly|shayad|someday|some day|in (?:the )?future|if possible|baad mein|don['\u2019]?t know)\b/i;

@@ -18,13 +18,14 @@ export function HighlightedSource({
   onOpen: (id: string) => void;
 }) {
   const spans = requirements
-    .filter((r) => r.messageId === message.id && r.quote && r.start != null && r.end != null)
-    .map((r) => ({ id: r.id, start: r.start as number, end: r.end as number, status: r.status }))
+    .flatMap((r) => [r, ...(r.also ?? [])].map((e) => ({ ...e, id: r.id, status: r.status })))
+    .filter((e) => e.messageId === message.id && e.quote && e.start != null && e.end != null && message.text.slice(e.start, e.end) === e.quote)
+    .map((e) => ({ id: e.id, start: e.start as number, end: e.end as number, status: e.status }))
     .sort((a, b) => a.start - b.start);
 
   // Two phrases can share words. The selected one is drawn first, so it is always visible.
   const active = spans.find((s) => s.id === activeId);
-  const drawn = active ? spans.filter((s) => s === active || s.end <= active.start || s.start >= active.end) : spans;
+  const drawn = active ? spans.filter((s) => s.id === activeId || s.end <= active.start || s.start >= active.end) : spans;
 
   const nodes: { html: string; id?: string; status?: string }[] = [];
   let cursor = 0;

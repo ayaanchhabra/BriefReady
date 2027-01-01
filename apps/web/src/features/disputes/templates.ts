@@ -1,3 +1,4 @@
+import { readable } from "@briefready/nlp-engine";
 import type { Project } from '../../store';
 import { inConflict } from '../../store/logic/readiness';
 
@@ -40,7 +41,7 @@ const GENERAL: [string, RegExp, Template][] = [
 ];
 
 export function buildDisputes(p: Project): Dispute[] {
-  const said = p.messages.map(m => m.text).join('\n');
+  const said = p.messages.map(readable).join('\n');
   const seen = new Set<string>();
   const open = p.requirements.flatMap((r): Dispute[] => {
     const template = BY_CATEGORY[r.category];

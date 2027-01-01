@@ -1,7 +1,7 @@
 import type { Message } from "@briefready/types";
 import { SCHEMA, toResult, type DeepResult } from "./schema.js";
 
-export const LIMITS = { characters: 6000, messages: 20, perMinute: 4, perHour: 30, timeoutMs: 25000 };
+export const LIMITS = { characters: 6000, messages: 100, perMinute: 4, perHour: 30, timeoutMs: 25000 };
 const DEFAULT_MODEL = "openai/gpt-oss-120b";
 /** Groq's free plan allows 8,000 tokens a minute, for the question and the answer together. This stays a little below it. */
 const TOKENS = 7600, SMALLEST_ANSWER = 2000;

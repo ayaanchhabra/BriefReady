@@ -1,12 +1,12 @@
 import type { Contradiction, Evidence, Message, Requirement } from "@briefready/types";
-import { datesIn, listedPages } from "./rules";
+import { corrected, datesIn, listedPages } from "./rules";
 
 const stem = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").replace(/s\b/g, "").trim();
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const amount = (s: string) => {
   const digits = /\d[\d,]*(?:\.\d+)?/.exec(s)?.[0].replaceAll(",", "");
   if (!digits) return WORDS.findIndex((w) => new RegExp("\\b" + w + "\\b", "i").test(s));
-  return Number(digits) * (/\d\s?k\b/i.test(s) ? 1000 : /lakh|lac/i.test(s) ? 1e5 : /crore|\dcr\b|\bcr\b/i.test(s) ? 1e7 : /million|\bmn\b/i.test(s) ? 1e6 : /billion|\bbn\b/i.test(s) ? 1e9 : 1);
+  return Number(digits) * (/\d\s?k\b/i.test(s) ? 1000 : /thousand|hazaa?r/i.test(s) ? 1000 : /lakh|lac|\d\s?l\b/i.test(s) ? 1e5 : /crore|\dcr\b|\bcr\b/i.test(s) ? 1e7 : /million|\bmn\b/i.test(s) ? 1e6 : /billion|\bbn\b/i.test(s) ? 1e9 : 1);
 };
 
 /** Conflicts inside the client's own words. Both quotes are returned and no side is chosen. */
@@ -27,6 +27,9 @@ export function contradictions(messages: Message[], reqs: Requirement[]): Contra
   for (const r of reqs.filter((x) => ["feature", "page", "deliverable"].includes(x.category) && x.quote))
     for (const e of exclusions)
       if ((" " + stem(e.quote!) + " ").includes(" " + stem(r.quote!) + " ")) add(proof(e), proof(r), "This is left out in one place and asked for in another.");
+
+  for (const m of messages) for (const [before, after] of corrected(m.text, reqs.filter((r) => r.messageId === m.id)))
+    add(proof(before), proof(after), "The client seems to correct this in the same message.");
 
   // Conflicts between different messages are handled by the reply loop, which keeps the earlier answer.
   for (const m of messages) {

@@ -29,7 +29,8 @@ function score(engine: string, outputs: { result: Output; ms: number }[]): Row {
   let gaps = 0, gapsFound = 0, invented = 0, kinds = 0, kindsRight = 0, wanted = 0, lost = 0;
   outputs.forEach(({ result }, n) => {
     const s = samples[n], quoted = result.requirements.filter((r) => r.quote !== null);
-    const over = (p: { start: number; end: number }, r: { start: number | null; end: number | null }) => r.start! < p.end && r.end! > p.start;
+    // A point that was said more than once counts at every place it was said.
+    const over = (p: { start: number; end: number }, r: AnalysisResult["requirements"][number]) => [r, ...(r.also ?? [])].some((e) => e.start! < p.end && e.end! > p.start);
     for (const status of ["confirmed", "unclear"] as const) {
       const real = s.parts.filter((p) => p.label !== "none" && p.unclear === (status === "unclear")), said = quoted.filter((r) => r.status === status);
       t[status].real += real.length;

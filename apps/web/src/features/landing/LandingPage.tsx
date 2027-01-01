@@ -177,7 +177,7 @@ export function LandingPage() {
             </div>
           </div>
         ) : null}
-        {saved !== undefined && text.trim() && text !== saved ? <p className="mt-3 text-sm text-muted">This is different from your saved project. Press Enter to update the pages after this one.</p> : null}
+        {saved !== undefined && text.trim() && text !== saved ? <p className="mt-3 text-sm text-muted">This is different from your saved project. Press Enter to start a new project with it. We ask you before the saved one is replaced.</p> : null}
 
         {error ? <ErrorState title="Cannot analyse yet" body={error} /> : null}
 

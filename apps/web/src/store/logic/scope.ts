@@ -47,6 +47,7 @@ export function compareScope(message: Message, found: Requirement[], agreed: Req
       const now = agreed.find(a => a.category === r.category)
       if (r.status === 'unclear' || r.needsReview) return make(r, 'needs_clarification', 'This wording can mean several things.', now)
       if (!now) return make(r, 'new', 'This was not part of the agreed scope.')
+      if (now.status === 'missing') return make(r, 'new', 'This was still open in the agreed scope.', now)
       return normal(now.quote ?? now.description) === normal(r.quote) ? make(r, 'included', 'This matches what was agreed.', now) : make(r, 'modified', 'This differs from what was agreed.', now)
     }
     const same = live.find(a => a.category !== 'exclusion' && !isSingle(a.category) && share(a, r))

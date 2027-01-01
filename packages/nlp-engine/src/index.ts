@@ -8,3 +8,5 @@ export { answerType } from "./rubrics";
 export * from "./merge";
 export { classify, features, LABELS, type Classifier, type Label, type Model } from "./classifier";
 export * from "./unread";
+export { readable } from "./readable";
+export { repeats, saidAgain } from "./repeats";
