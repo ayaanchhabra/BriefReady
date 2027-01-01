@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/components/ui/Link';
 import { isDomain, workerName } from '@briefready/shared';
 import { openQuestions, useBrief, type Project } from '../../store';
 import Checkin from '../checkin/Checkin';

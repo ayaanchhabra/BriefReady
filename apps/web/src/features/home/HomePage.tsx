@@ -1,18 +1,20 @@
 import { ArrowRight, FileText, GitCompare, Hammer, Link2, Lock, MessagesSquare, Puzzle, Users, type LucideIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { isFreeEnter } from "@/app/pages";
+import { Link } from "@/components/ui/Link";
 import { Logo } from "@/components/ui/Logo";
 import { PROJECT_TYPE_GROUPS, PROJECT_TYPE_LABELS } from "@briefready/shared";
 import { useBrief } from "@/store";
 import { MessageDiagram, MismatchDiagram, StepsDiagram } from "./diagrams";
 
-const TOOLS: [LucideIcon, string, string, string][] = [
-  [Hammer, "Literal Build", "/build", "See a simple drawing of what you would get from only the words that were said. Empty spots show what is missing."],
-  [Users, "Expectations", "/expectations", "You and your client answer the same questions without seeing each other’s answers. Then compare."],
-  [Link2, "Check-in", "/checkin", "Send your questions to the client with a link or a QR code."],
-  [MessagesSquare, "Disputes", "/disputes", "Read made-up examples of arguments that could happen, and the question that stops each one."],
-  [FileText, "Brief", "/brief", "Get a project brief and a checklist. Copy them, or save a PDF or Word file."],
-  [GitCompare, "Scope", "/scope", "When the client asks for something new, compare it with what you both agreed."],
+const TOOLS: [LucideIcon, string, string][] = [
+  [Hammer, "Literal Build", "See a simple drawing of what you would get from only the words that were said. Empty spots show what is missing."],
+  [Users, "Expectations", "You and your client answer the same questions without seeing each other’s answers. Then compare."],
+  [Link2, "Check-in", "Send your questions to the client with a link or a QR code."],
+  [MessagesSquare, "Disputes", "Read made-up examples of arguments that could happen, and the question that stops each one."],
+  [FileText, "Brief", "Get a project brief and a checklist. Copy them, or save a PDF or Word file."],
+  [GitCompare, "Scope", "When the client asks for something new, compare it with what you both agreed."],
 ];
 const FAQ: [string, ReactNode][] = [
   ["Do I need an account?", "No. Open the Start page and paste a message. There is no sign-up and nothing to pay."],
@@ -33,18 +35,19 @@ const Section = ({ id, title, lead, children }: { id?: string; title: string; le
   </section>
 );
 
-/** A link only when there is a project for it to open. */
-const Tool = ({ to, children }: { to: string | null; children: ReactNode }) => {
-  const look = "flex h-full flex-col rounded-2xl border border-line bg-[var(--card)] p-5 shadow-lift";
-  return to ? <Link to={to} className={`group transition hover:border-accent ${look}`}>{children}</Link> : <div className={look}>{children}</div>;
-};
-
 export function HomePage() {
   const { search, hash } = useLocation();
   const saved = useBrief((s) => !!s.project);
   useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
   // The Chrome extension opens the site with a one-time ID. The Start page receives the message.
-  if (new URLSearchParams(search).has("ext")) return <Navigate to={`/start${search}`} replace />;
+  const moving = new URLSearchParams(search).has("ext");
+  useEffect(() => {
+    if (moving) { window.location.replace(`/start${search}`); return; }
+    const onKey = (e: KeyboardEvent) => { if (isFreeEnter(e)) window.location.assign("/start"); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [moving, search]);
+  if (moving) return null;
 
   return (
     <>
@@ -54,10 +57,10 @@ export function HomePage() {
           <h1 className="mt-6 font-display text-4xl leading-tight sm:text-5xl">Know what your client really wants, before you start.</h1>
           <p className="mt-5 text-lg text-muted">Client messages are often short and easy to misunderstand. BriefReady shows you what is clear, what is not clear, and what nobody has said yet, so you can both agree first.</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link to="/start" className={primary}>Check a client message <ArrowRight size={18} aria-hidden /></Link>
+            <Link to="/start" className={primary}>Enter <ArrowRight size={18} aria-hidden /></Link>
             {saved ? <Link to="/analysis" className={secondary}>Open my saved project</Link> : <a href="#how" className={secondary}>See how it works</a>}
           </div>
-          <p className="mt-4 text-sm text-muted">No sign-up. The first check runs on your own device.</p>
+          <p className="mt-4 text-sm text-muted"><span className="hidden sm:inline">Press Enter on your keyboard, or use the button. </span>No sign-up. The first check runs on your own device.</p>
         </div>
         <MessageDiagram />
       </section>
@@ -73,15 +76,13 @@ export function HomePage() {
       </Section>
 
       <div className="border-y border-line bg-slate-50">
-        <Section title="What you can do here" lead={saved ? "Every tool uses your saved project." : "Start with a message. Then all of these open together."}>
+        <Section title="What you can do here" lead="Start with a message. Then all of these open together in the workspace.">
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {TOOLS.map(([Icon, title, to, text]) => (
-              <li key={to}>
-                <Tool to={saved ? to : null}>
-                  <Icon size={24} className="text-accent" aria-hidden />
-                  <span className="mt-3 flex items-center gap-2 font-display text-xl">{title} {saved ? <ArrowRight size={16} className="text-accent transition motion-safe:group-hover:translate-x-1" aria-hidden /> : null}</span>
-                  <span className="mt-2 text-sm text-muted">{text}</span>
-                </Tool>
+            {TOOLS.map(([Icon, title, text]) => (
+              <li key={title} className="flex flex-col rounded-2xl border border-line bg-[var(--card)] p-5 shadow-lift">
+                <Icon size={24} className="text-accent" aria-hidden />
+                <h3 className="mt-3 font-display text-xl">{title}</h3>
+                <p className="mt-2 text-sm text-muted">{text}</p>
               </li>
             ))}
           </ul>
@@ -138,7 +139,7 @@ export function HomePage() {
           </div>
           <div className="mt-10 flex flex-col items-start gap-4 rounded-3xl bg-strong p-6 text-[#fff] sm:flex-row sm:items-center sm:p-8">
             <p className="flex-1 font-display text-2xl">Have a message from a client? Check it now.</p>
-            <Link to="/start" className="inline-flex items-center gap-2 rounded-xl bg-[#fff] px-6 py-3 font-medium text-[#8f3a0f] transition hover:opacity-90">Get started <ArrowRight size={18} aria-hidden /></Link>
+            <Link to="/start" className="inline-flex items-center gap-2 rounded-xl bg-[#fff] px-6 py-3 font-medium text-[#8f3a0f] transition hover:opacity-90">Enter <ArrowRight size={18} aria-hidden /></Link>
           </div>
         </Section>
       </div>

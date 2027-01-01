@@ -4,13 +4,12 @@ import { Button } from "./Button";
 
 export function ThemeToggle() {
   const [dark, setDark] = useState(() => {
-    const saved = localStorage.getItem("briefready.theme");
-    return saved ? saved === "dark" : document.documentElement.classList.contains("dark");
+    return document.documentElement.classList.contains("dark");
   });
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    localStorage.setItem("briefready.theme", dark ? "dark" : "light");
+    try { localStorage.setItem("briefready.theme", dark ? "dark" : "light"); } catch { /* the choice then lasts until the page is closed */ }
   }, [dark]);
 
   return (

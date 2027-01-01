@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '@/components/ui/Link'
 import { lazy, Suspense, useState } from 'react'
 import { useBrief, type Project } from '../../store'
 import { ReadinessDashboard } from '../readiness/Readiness'

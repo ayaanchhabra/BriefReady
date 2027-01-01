@@ -1,19 +1,20 @@
 import { SAMPLE_REQUESTS, type ProjectType } from "@briefready/shared";
-import { AlertTriangle, Globe } from "lucide-react";
+import { AlertTriangle, ArrowRight, Globe } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { isFreeEnter } from "@/app/pages";
 import { Badge, Button, Card, ErrorState, Modal, Select } from "@/components/ui";
+import { Link } from "@/components/ui/Link";
 import { TypeOptions } from "@/components/ui/TypeOptions";
 import { needsAi } from "@/features/analysis/askDeepCheck";
-import { useBrief } from "@/store";
+import { draft, isSaved, useBrief } from "@/store";
 import { LiveRequestInput } from "./LiveRequestInput";
 
 export function LandingPage() {
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const saved = useBrief((s) => s.project?.messages[0]?.text);
   const cleared = useBrief((s) => !s.project && !!s.cleared);
-  const [text, setText] = useState(() => (params.has("ext") ? "" : useBrief.getState().project?.messages[0]?.text ?? ""));
+  const [text, setText] = useState(() => (params.has("ext") ? "" : draft.get() ?? useBrief.getState().project?.messages[0]?.text ?? ""));
   const [projectType, setProjectType] = useState<ProjectType | "auto">("auto");
   const [sampleId, setSampleId] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
@@ -83,11 +84,32 @@ export function LandingPage() {
         const made = useBrief.getState().project;
         if (!ai && made && needsAi(made)) ai = "unclear";
       }
-      navigate(ai ? `/analysis?ai=${ai}` : "/analysis");
+      if (!isSaved()) {
+        setError("Your browser did not save this message, so the next page cannot open it. Allow this site to store data, or free some space, and try again. Your text is still here.");
+        return;
+      }
+      draft.set(null);
+      window.location.assign(ai ? `/analysis?ai=${ai}` : "/analysis");
     } catch {
       setError("This request could not be analysed. Your text is still here. Please try again.");
     }
   }
+
+  // Closing this page must not lose a message that was not analysed yet.
+  useEffect(() => { draft.set(text !== saved && text.trim() ? text : null); }, [text, saved]);
+
+  const enter = useRef(analyse);
+  enter.current = analyse;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const inText = e.key === "Enter" && !e.repeat && (e.ctrlKey || e.metaKey) && e.target instanceof HTMLTextAreaElement;
+      if (document.querySelector("[role=dialog]") || !(inText || isFreeEnter(e))) return;
+      e.preventDefault();
+      enter.current(false, false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10">
@@ -153,14 +175,15 @@ export function LandingPage() {
             </div>
           </div>
         ) : null}
-        {saved !== undefined && text.trim() && text !== saved ? <p className="mt-3 text-sm text-muted">This is different from your saved project. Press Analyse Request to update the pages after this one.</p> : null}
+        {saved !== undefined && text.trim() && text !== saved ? <p className="mt-3 text-sm text-muted">This is different from your saved project. Press Enter to update the pages after this one.</p> : null}
 
         {error ? <ErrorState title="Cannot analyse yet" body={error} /> : null}
 
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button onClick={() => analyse(false, false)}>Analyse Request</Button>
+          <Button onClick={() => analyse(false, false)}>Enter <ArrowRight size={16} aria-hidden /></Button>
           <Button variant="secondary" onClick={() => analyse(false, true)}>Deep Check (optional)</Button>
         </div>
+        <p className="mt-3 text-sm text-muted">Enter checks the message and opens the workspace.<span className="hidden sm:inline"> While you type, press Ctrl + Enter.</span></p>
         <p className="mt-2 text-xs text-muted">The first check runs on this device. If something is unclear to us, we offer to pass the message to an AI service. Nothing is sent before you agree.</p>
       </Card>
 

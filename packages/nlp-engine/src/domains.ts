@@ -146,7 +146,7 @@ export const DOMAINS: Record<ProjectDomain, Domain> = {
     ],
   },
   marketing: {
-    names: "(?:(?:digital|social media|brand|email|influencer|performance|content|festive|outdoor|integrated|summer|winter|diwali) )?(?:marketing|ad|advertising|awareness|branding|promotion(?:al)?) (?:campaigns?|plans?|strateg(?:y|ies)|projects?|drives?)|(?:brand|email|influencer|ad|sales|festive|whatsapp) campaigns?|(?:re-?brand(?:ing)?|brand (?:strategy|identity|refresh))|media plans?|(?:tv|radio|newspaper) (?:ads?|commercials?)|go viral",
+    names: "(?:(?:digital|social media|brand|email|influencer|performance|content|festive|outdoor|integrated|summer|winter|diwali) )?(?:marketing|ad|advertising|awareness|branding|promotion(?:al)?) (?:campaigns?|plans?|strateg(?:y|ies)|projects?|drives?)|(?:brand|email|influencer|ad|sales|festive|whatsapp) campaigns?|(?:re-?brand(?:ing)?|brand (?:strategy|identity|refresh))|media plans?|(?:tv|radio|newspaper) (?:ads?|commercials?)",
     hints: "marketing|advertis(?:e|ing|ement)|campaign|brand awareness|branding",
     parts: "(?:instagram|facebook|google|youtube|linkedin|tv|radio|newspaper|print|online|search|video|social media) (?:ads?|spots?|adverts?|posts?|reels?|campaigns?)|tv commercials?|radio (?:jingles?|spots?)|billboards?|hoardings?|influencers?(?: (?:posts?|videos?|marketing))?|emailers?|(?:email|sms|whatsapp) (?:campaigns?|messages?)|landing pages?|flyers?|leaflets?|standees?|posters?|(?:college |mall |street |road ?show )(?:events?|activations?|plays?)|road ?shows?|contests?|giveaways?|discounts?|(?:launch |festive )?offers?|loyalty (?:programme|program|cards?)|free samples?|sampling|press releases?|seo|blog posts?|photo ?shoots?|slogans?|taglines?|referral (?:programme|program)",
     items: [

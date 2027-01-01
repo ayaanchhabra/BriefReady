@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Start | BriefReady</title>
+    <meta name="description" content="BriefReady shows freelancers what is clear, what is unclear and what is missing in a client's message, so both sides agree before work starts." />
+    <meta name="theme-color" content="#b04a16" />
+    <meta property="og:title" content="BriefReady: agree before you build" />
+    <meta property="og:description" content="See what is clear, unclear and missing in a client's message before work starts." />
+    <meta property="og:image" content="https://brief-ready-web-ecru.vercel.app/icon-512.png" />
+    <link rel="apple-touch-icon" href="/icon-512.png" />
+    <script>
+      // Sets dark mode before the first paint, so the page does not flash white.
+      try { if (localStorage.getItem("briefready.theme") === "dark") document.documentElement.classList.add("dark"); } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/start.tsx"></script>
+  </body>
+</html>

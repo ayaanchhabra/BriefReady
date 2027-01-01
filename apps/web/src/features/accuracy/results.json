@@ -14,7 +14,7 @@
       "unclearRecall": 90.9,
       "missingFound": 83.7,
       "invented": 2,
-      "averageMs": 6.2
+      "averageMs": 6.1
     },
     {
       "engine": "Our rules + classifier",
@@ -24,7 +24,7 @@
       "unclearRecall": 90.9,
       "missingFound": 83.7,
       "invented": 2,
-      "averageMs": 1.5
+      "averageMs": 1.3
     }
   ]
 }

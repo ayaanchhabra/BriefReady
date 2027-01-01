@@ -105,6 +105,7 @@ export interface Actions {
 }
 export interface StoreState extends Actions { project: Project | null; cleared: Project | null; storageError: string | null }
 
+const NAME = 'briefready:project', DRAFT = 'briefready.draft'
 const storage: StateStorage = {
   getItem: k => { try { return localStorage.getItem(k) } catch { return null } },
   setItem: (k, v) => {
@@ -141,7 +142,7 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
     deleteProject: () => set({ project: null, cleared: null }),
     resetProject: () => { const { project } = get(); if (project) set({ project: null, cleared: project }) },
     undoReset: () => { const { cleared } = get(); if (cleared) set({ project: cleared, cleared: null }) },
-    clearAllData: () => { set({ project: null, cleared: null, storageError: null }); useBrief.persist.clearStorage() },
+    clearAllData: () => { draft.set(null); set({ project: null, cleared: null, storageError: null }); useBrief.persist.clearStorage() },
 
     correctRequirement: (id, change) => edit(p => {
       // A missing decision never keeps a quote.
@@ -327,7 +328,22 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       return withVersion(log(back, { type: 'restored', text: `Version ${number} restored as a draft. Every message is still in the history.` }), `Restored from version ${number}`)
     }),
   }
-}, { name: 'briefready:project', version: 1, storage: createJSONStorage(() => storage), partialize: s => ({ project: s.project, cleared: s.cleared }) as StoreState }))
+}, { name: NAME, version: 1, storage: createJSONStorage(() => storage), partialize: s => ({ project: s.project, cleared: s.cleared }) as StoreState }))
+
+/** Keeps pages that are open in other tabs up to date with this project. */
+export const syncTabs = () => window.addEventListener('storage', e => {
+  if (e.key !== NAME) return
+  if (e.newValue) void useBrief.persist.rehydrate()
+  else useBrief.setState({ project: null, cleared: null })
+})
+/** The next page reads the project from this browser. False when the browser refused to save it. */
+export const isSaved = () => { const p = useBrief.getState().project; return !!p && !!storage.getItem(NAME)?.toString().includes(p.id) }
+
+/** Text on the Start page that was not analysed yet. It is gone when the tab closes. */
+export const draft = {
+  get: () => { try { return sessionStorage.getItem(DRAFT) } catch { return null } },
+  set: (text: string | null) => { try { if (text) sessionStorage.setItem(DRAFT, text); else sessionStorage.removeItem(DRAFT) } catch { /* then it is not kept */ } },
+}
 
 export { openQuestions } from './logic/reconcile'
 export { readiness, WEIGHT } from './logic/readiness'

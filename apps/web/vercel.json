@@ -1,3 +1,7 @@
 {
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/start", "destination": "/start.html" },
+    { "source": "/(analysis|build|expectations|checkin|disputes|brief|scope)", "destination": "/workspace.html" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }
