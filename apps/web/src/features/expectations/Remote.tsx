@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import { createSession, remoteReady, submitClient, viewSession, type Session } from '../../lib/supabase/sessions';
 import { answerText, compare, isComplete, summarise, OTHER, UNSURE, type Answer } from './match';
 import type { Scenario } from './scenarios';
@@ -15,6 +16,7 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
   const [session, setSession] = useState<Session<Scenario, Answers> | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [clientLink, setClientLink] = useState('');
+  const [copied, setCopied] = useState('');
   const [note, setNote] = useState('');
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,7 +59,9 @@ export default function Remote({ scenarios, onCompared }: { scenarios: Scenario[
     <main className={page}>
       <h1 className="text-2xl font-bold">Waiting for the client</h1>
       {clientLink
-        ? <><p>Send this link to your client. It works for 7 days.</p><p className="break-all">{clientLink}</p></>
+        ? <><p>Send this link to your client. It works for 7 days.</p><p className="break-all">{clientLink}</p>
+          <div className="w-fit bg-white p-4"><QRCodeSVG value={clientLink} size={200} title="QR code for the client link" /></div>
+          <p><button className={button} onClick={() => navigator.clipboard.writeText(clientLink).then(() => setCopied('Copied'), () => setCopied('Copy failed. Select the link instead.'))}>Copy client link</button> <span className="text-sm" role="status">{copied}</span></p></>
         : <p>Use the client link you already sent.</p>}
       <p>Save this page’s address to see the results later. Don’t share it: it shows your answers.</p>
       <button className={button} onClick={() => void load()}>Check for answers</button>

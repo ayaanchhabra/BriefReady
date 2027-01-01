@@ -1,5 +1,5 @@
 import { findVagueMatches, type VagueTerm } from "@briefready/shared";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui";
 
 function escapeHtml(s: string) {
@@ -18,6 +18,7 @@ export function LiveRequestInput({
   onChange: (next: string) => void;
 }) {
   const ta = useRef<HTMLTextAreaElement>(null);
+  const layer = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<VagueTerm | null>(null);
   const matches = useMemo(() => findVagueMatches(value), [value]);
 
@@ -31,8 +32,15 @@ export function LiveRequestInput({
       cursor = m.end;
     }
     out += escapeHtml(value.slice(cursor));
-    return out.replaceAll("\n", "<br/>");
+    // The last empty line needs something in it, or it would have no height.
+    return out.replaceAll("\n", "<br/>") + (value.endsWith("\n") ? "&nbsp;" : "");
   }, [matches, value]);
+
+  /** The visible words are a layer behind the text box, so they must scroll with it. */
+  function syncScroll() {
+    if (layer.current && ta.current) layer.current.scrollTop = ta.current.scrollTop;
+  }
+  useLayoutEffect(syncScroll, [html]);
 
   function inspectCaret() {
     const el = ta.current;
@@ -46,6 +54,7 @@ export function LiveRequestInput({
     <div className="space-y-3">
       <div className="relative">
         <div
+          ref={layer}
           aria-hidden
           className="pointer-events-none absolute inset-0 overflow-auto whitespace-pre-wrap break-words rounded-2xl border border-transparent px-4 py-3 font-sans text-base leading-7 text-ink"
           dangerouslySetInnerHTML={{ __html: html || "&nbsp;" }}
@@ -57,11 +66,12 @@ export function LiveRequestInput({
             onChange(e.target.value);
             setActive(null);
           }}
+          onScroll={syncScroll}
           onClick={inspectCaret}
           onKeyUp={inspectCaret}
           spellCheck={false}
           placeholder="Paste the client’s WhatsApp or email request here. Do not paste passwords or sensitive personal data."
-          className="relative z-10 min-h-[220px] w-full resize-y rounded-2xl border border-line bg-transparent px-4 py-3 font-sans text-base leading-7 text-transparent caret-ink placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+          className="relative z-10 block min-h-[220px] w-full resize-y rounded-2xl border border-line bg-transparent px-4 py-3 font-sans text-base leading-7 text-transparent caret-ink placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
         />
       </div>
       {active ? (
