@@ -56,6 +56,9 @@ export interface Actions {
   addDeepCheck(result: DeepResult, messageIds: string[]): void
   setProjectType(type: ProjectType): void
   deleteProject(): void
+  /** Closes the project when its message is removed. It can be brought back until a new one starts. */
+  resetProject(): void
+  undoReset(): void
   clearAllData(): void
 
   correctRequirement(id: string, patch: Partial<Pick<Requirement, 'title' | 'status' | 'category' | 'description' | 'priority' | 'needsReview'>>): void
@@ -100,7 +103,7 @@ export interface Actions {
   saveVersion(label: string): void
   restoreVersion(number: number): void
 }
-export interface StoreState extends Actions { project: Project | null; storageError: string | null }
+export interface StoreState extends Actions { project: Project | null; cleared: Project | null; storageError: string | null }
 
 const storage: StateStorage = {
   getItem: k => { try { return localStorage.getItem(k) } catch { return null } },
@@ -116,7 +119,7 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
   const edit = (fn: (p: Project) => Project) => { const p = get().project; if (p) set({ project: fn(p) }) }
 
   return {
-    project: null, storageError: null,
+    project: null, cleared: null, storageError: null,
 
     startProject(text, options) {
       if (!text.trim()) throw new Error('Paste a client request first.')
@@ -128,15 +131,17 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
         edits: {}, manualItems: [], dependencies: {}, scopeChanges: [], versions: [], history: [], agreed: null,
       }
       const { project } = reconcile(blank, result)
-      set({ project: withVersion(log(settle(project), { type: 'started', text: 'Project started from the original request', messageId: m.id }), 'Initial draft') })
+      set({ cleared: null, project: withVersion(log(settle(project), { type: 'started', text: 'Project started from the original request', messageId: m.id }), 'Initial draft') })
     },
     addDeepCheck: (result, messageIds) => edit(p => {
       const { project, notes } = reanalyse({ ...p, deep: { result, messageIds } })
       return log(project, { type: 'deep_check', text: 'Deep Check added. Points that only the AI found are marked Unclear until you check them.' }, ...notes)
     }),
     setProjectType: type => edit(p => reanalyse({ ...p, projectType: type }).project),
-    deleteProject: () => set({ project: null }),
-    clearAllData: () => { set({ project: null, storageError: null }); useBrief.persist.clearStorage() },
+    deleteProject: () => set({ project: null, cleared: null }),
+    resetProject: () => { const { project } = get(); if (project) set({ project: null, cleared: project }) },
+    undoReset: () => { const { cleared } = get(); if (cleared) set({ project: cleared, cleared: null }) },
+    clearAllData: () => { set({ project: null, cleared: null, storageError: null }); useBrief.persist.clearStorage() },
 
     correctRequirement: (id, change) => edit(p => {
       // A missing decision never keeps a quote.
@@ -322,7 +327,7 @@ export const useBrief = create<StoreState>()(persist((set, get) => {
       return withVersion(log(back, { type: 'restored', text: `Version ${number} restored as a draft. Every message is still in the history.` }), `Restored from version ${number}`)
     }),
   }
-}, { name: 'briefready:project', version: 1, storage: createJSONStorage(() => storage), partialize: s => ({ project: s.project }) as StoreState }))
+}, { name: 'briefready:project', version: 1, storage: createJSONStorage(() => storage), partialize: s => ({ project: s.project, cleared: s.cleared }) as StoreState }))
 
 export { openQuestions } from './logic/reconcile'
 export { readiness, WEIGHT } from './logic/readiness'

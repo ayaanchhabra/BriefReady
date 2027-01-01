@@ -51,3 +51,15 @@ test("missing points are added only when nothing covers them", () => {
   expect(got.questions.some((q) => q.text === "Which languages?")).toBe(true);
   expect(got.mode).toBe("hybrid");
 });
+
+test("for a word both find unclear, the AI's meanings are added to ours", () => {
+  const messages = [{ id: "m1", kind: "original" as const, order: 0, text: "Need a modern website.", createdAt: "" }];
+  const local = analyze(messages);
+  const ours = local.ambiguities.find((a) => a.phrase === "modern")!;
+  const word = local.requirements.find((r) => r.id === ours.requirementId)!;
+  const note = { ...ours, requirementId: "llm:1", interpretations: ["Looks like a tech start-up"] };
+  const merged = merge(local, { ...deep({ ...word, id: "llm:1", detectedBy: "llm" }), ambiguities: [note] }, {}, messages);
+  const now = merged.ambiguities.find((a) => a.requirementId === word.id)!;
+  expect(now.interpretations).toEqual([...ours.interpretations, "Looks like a tech start-up"]);
+  expect(now.reason).toBe(ours.reason);
+});

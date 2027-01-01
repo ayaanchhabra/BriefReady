@@ -3,6 +3,7 @@ import { AlertTriangle, Globe } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Badge, Button, Card, ErrorState, Modal, Select } from "@/components/ui";
+import { needsAi } from "@/features/analysis/askDeepCheck";
 import { useBrief } from "@/store";
 import { LiveRequestInput } from "./LiveRequestInput";
 
@@ -11,7 +12,9 @@ const TYPES = Object.entries(PROJECT_TYPE_LABELS) as [ProjectType, string][];
 export function LandingPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [text, setText] = useState("");
+  const saved = useBrief((s) => s.project?.messages[0]?.text);
+  const cleared = useBrief((s) => !s.project && !!s.cleared);
+  const [text, setText] = useState(() => (params.has("ext") ? "" : useBrief.getState().project?.messages[0]?.text ?? ""));
   const [projectType, setProjectType] = useState<ProjectType | "auto">("auto");
   const [sampleId, setSampleId] = useState<string | undefined>();
   const [error, setError] = useState<string | null>(null);
@@ -71,12 +74,17 @@ export function LandingPage() {
       return;
     }
     setReplaceOpen(false);
+    let ai = deep ? "button" : "";
     try {
       const { project, startProject, setProjectType: setType } = useBrief.getState();
       if (project?.messages[0]?.text === text) {
         if (projectType !== "auto" && projectType !== project.projectType) setType(projectType);
-      } else startProject(text, { projectType: projectType === "auto" ? undefined : projectType, sample: !!sampleId });
-      navigate(deep ? "/analysis?deep=1" : "/analysis");
+      } else {
+        startProject(text, { projectType: projectType === "auto" ? undefined : projectType, sample: !!sampleId });
+        const made = useBrief.getState().project;
+        if (!ai && made && needsAi(made)) ai = "unclear";
+      }
+      navigate(ai ? `/analysis?ai=${ai}` : "/analysis");
     } catch {
       setError("This request could not be analysed. Your text is still here. Please try again.");
     }
@@ -126,7 +134,7 @@ export function LandingPage() {
 
         <div className="mb-3 flex items-start gap-2 rounded-xl bg-line/50 px-3 py-2 text-sm text-muted">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-          Do not paste passwords, confidential files, or sensitive personal data. Quick Check stays on this device.
+          Do not paste passwords, confidential files, or sensitive personal data. The first check stays on this device.
         </div>
         {extNotice ? <p className="mb-3 text-sm text-accent">{extNotice}</p> : null}
 
@@ -136,8 +144,21 @@ export function LandingPage() {
             setText(next);
             setSampleId(undefined);
             setError(null);
+            // No message means nothing to build on, so every page after this one is reset too.
+            if (!next.trim()) useBrief.getState().resetProject();
           }}
         />
+
+        {cleared ? (
+          <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-line/40 p-3 text-sm">
+            <p className="min-w-0 flex-1 basis-60">The message was removed, so the pages after this one were reset. You can undo this until you analyse a new message.</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => { useBrief.getState().undoReset(); setText(useBrief.getState().project?.messages[0]?.text ?? ""); setSampleId(undefined); }}>Undo</Button>
+              <Button variant="ghost" onClick={() => useBrief.getState().deleteProject()}>Delete for good</Button>
+            </div>
+          </div>
+        ) : null}
+        {saved !== undefined && text.trim() && text !== saved ? <p className="mt-3 text-sm text-muted">This is different from your saved project. Press Analyse Request to update the pages after this one.</p> : null}
 
         {error ? <ErrorState title="Cannot analyse yet" body={error} /> : null}
 
@@ -145,7 +166,7 @@ export function LandingPage() {
           <Button onClick={() => analyse(false, false)}>Analyse Request</Button>
           <Button variant="secondary" onClick={() => analyse(false, true)}>Deep Check (optional)</Button>
         </div>
-        <p className="mt-2 text-xs text-muted">Analyse Request runs on this device and does not use the network. Deep Check asks for your agreement before it sends anything to an external AI service.</p>
+        <p className="mt-2 text-xs text-muted">The first check runs on this device. If something is unclear to us, we offer to pass the message to an AI service. Nothing is sent before you agree.</p>
       </Card>
 
       <div className="mt-10 grid gap-4 sm:grid-cols-3">

@@ -32,6 +32,12 @@ const Section = ({ id, title, lead, children }: { id?: string; title: string; le
   </section>
 );
 
+/** A link only when there is a project for it to open. */
+const Tool = ({ to, children }: { to: string | null; children: ReactNode }) => {
+  const look = "flex h-full flex-col rounded-2xl border border-line bg-[var(--card)] p-5 shadow-lift";
+  return to ? <Link to={to} className={`group transition hover:border-accent ${look}`}>{children}</Link> : <div className={look}>{children}</div>;
+};
+
 export function HomePage() {
   const { search, hash } = useLocation();
   const saved = useBrief((s) => !!s.project);
@@ -66,15 +72,15 @@ export function HomePage() {
       </Section>
 
       <div className="border-y border-line bg-slate-50">
-        <Section title="What you can do here" lead="Start with a message. After that, every tool uses the same project.">
+        <Section title="What you can do here" lead={saved ? "Every tool uses your saved project." : "Start with a message. Then all of these open together."}>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {TOOLS.map(([Icon, title, to, text]) => (
               <li key={to}>
-                <Link to={to} className="group flex h-full flex-col rounded-2xl border border-line bg-[var(--card)] p-5 shadow-lift transition hover:border-accent">
+                <Tool to={saved ? to : null}>
                   <Icon size={24} className="text-accent" aria-hidden />
-                  <span className="mt-3 flex items-center gap-2 font-display text-xl">{title} <ArrowRight size={16} className="text-accent transition motion-safe:group-hover:translate-x-1" aria-hidden /></span>
+                  <span className="mt-3 flex items-center gap-2 font-display text-xl">{title} {saved ? <ArrowRight size={16} className="text-accent transition motion-safe:group-hover:translate-x-1" aria-hidden /> : null}</span>
                   <span className="mt-2 text-sm text-muted">{text}</span>
-                </Link>
+                </Tool>
               </li>
             ))}
           </ul>
@@ -97,8 +103,8 @@ export function HomePage() {
             <h3 className="flex items-center gap-2 font-display text-2xl"><Lock size={22} className="text-accent" aria-hidden /> Your messages stay private</h3>
             <ul className="mt-4 list-disc space-y-2 pl-5 text-muted">
               <li>Your project is saved only in your browser. You can delete it on the Brief page.</li>
-              <li>The normal check does not send your text anywhere.</li>
-              <li>Deep Check is optional. It sends the text to an AI service called Groq, and it asks you first.</li>
+              <li>The first check does not send your text anywhere.</li>
+              <li>If something is unclear to us, we can pass the message to an AI service called Groq. We ask you first. If you choose “always”, later unclear messages are sent without asking, until you turn it off.</li>
               <li>Check-in links hold the questions. Anyone who has the link can read them.</li>
               <li>If you compare answers on two devices, the questions and answers are saved online. The link stops working after 7 days.</li>
             </ul>

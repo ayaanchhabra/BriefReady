@@ -8,9 +8,9 @@ Live site: https://brief-ready-web-ecru.vercel.app
 
 ## What it does
 
-- **Home** explains BriefReady with simple drawings. **Start** is where you paste the client's message.
+- **Home** explains BriefReady with simple drawings. **Start** is where you paste the client's message. The other pages open together after that. Removing the message resets them, with an Undo.
 - **Analysis** reads the request in your browser. Every confirmed point has an exact quote. Anything else says "To be confirmed".
-- **Deep Check** (optional) asks an AI model on Groq for a second reading, only after you agree. Points that only the AI found stay Unclear until you check them.
+- **Deep Check** (optional) asks an AI model on Groq for a deeper reading. The site offers it by itself when something is unclear, and sends nothing before you agree. You can choose to always allow it, and turn that off again. Points that only the AI found stay Unclear until you check them.
 - **Literal Build** shows what you would get from only the words that were said, and **Choose the look** agrees the design.
 - **Expectations** lets the freelancer and the client answer separately, then compares. **Check-in** sends questions by link or QR code.
 - **Disputes** shows made-up examples of what could go wrong, with a question that prevents each one.

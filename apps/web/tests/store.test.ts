@@ -155,3 +155,18 @@ test("taking out something that was still unclear is shown as a removal", () => 
   s().checkScopeChange("No online payments.");
   expect(p().scopeChanges.map((c) => c.type)).toEqual(["removed"]);
 });
+
+test("removing the message resets the project, and it can be undone until a new one starts", () => {
+  const before = p();
+  s().resetProject();
+  expect(s().project).toBeNull();
+  s().undoReset();
+  expect(s().project).toEqual(before);
+  s().resetProject();
+  s().startProject("Need a logo.");
+  s().undoReset();
+  expect(p().messages[0].text).toBe("Need a logo.");
+  s().resetProject();
+  s().clearAllData();
+  expect(s().cleared).toBeNull();
+});

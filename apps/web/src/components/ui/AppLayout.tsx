@@ -1,6 +1,7 @@
-import { House, Puzzle } from "lucide-react";
+import { ArrowLeft, ArrowRight, House, Puzzle } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
+import { useBrief } from "@/store";
 import { Logo } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -19,17 +20,22 @@ const OTHER_TITLES: Record<string, string> = { "/extension": "Chrome extension",
 
 export function AppLayout() {
   const { pathname, hash } = useLocation();
+  const project = useBrief((s) => !!s.project);
   // A client who opens a question link sees only the questions, not the freelancer's tools.
-  const guest = pathname === "/checkin" && hash.startsWith("#q=");
+  const guest = (pathname === "/checkin" && hash.startsWith("#q=")) || (pathname === "/expectations" && hash.length > 1 && !project);
+  // First only Home, then the message page, then everything else together once a message was analysed.
+  const open = project ? links : links.slice(0, pathname === "/" ? 1 : 2);
+  const at = project && !guest ? links.findIndex((l) => l.to === pathname) : -1;
+  const back = at > 0 ? links[at - 1] : null, next = at > 0 ? links[at + 1] : null;
   const nav = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const name = links.find((l) => l.to === pathname)?.label ?? OTHER_TITLES[pathname];
     document.title = !name || pathname === "/" ? "BriefReady: agree before you build" : `${name} | BriefReady`;
     // On a phone the menu scrolls sideways, so bring the open page into view.
-    const bar = nav.current, open = bar?.querySelector<HTMLElement>("[aria-current=page]");
-    if (bar && open) bar.scrollLeft = open.offsetLeft - (bar.clientWidth - open.offsetWidth) / 2;
-  }, [pathname]);
+    const bar = nav.current, item = bar?.querySelector<HTMLElement>("[aria-current=page]");
+    if (bar && item) bar.scrollLeft = item.offsetLeft - (bar.clientWidth - item.offsetWidth) / 2;
+  }, [pathname, project]);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -40,7 +46,7 @@ export function AppLayout() {
             <Logo /> BriefReady
           </Link>
           {guest ? null : <nav ref={nav} className="relative order-last flex w-full min-w-0 gap-1 overflow-x-auto py-2 text-sm lg:order-none lg:w-auto lg:flex-1 lg:py-0" aria-label="Primary">
-            {links.map((l) => (
+            {open.map((l) => (
               <NavLink
                 key={l.to}
                 to={l.to}
@@ -68,6 +74,12 @@ export function AppLayout() {
       </header>
       <main id="content" className="flex-1">
         <Outlet />
+        {back ? (
+          <nav aria-label="Next step" className="mx-auto mt-4 flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 print:hidden">
+            <Link to={back.to} className="inline-flex items-center gap-2 rounded-xl border border-line bg-[var(--card)] px-4 py-2.5 text-sm font-medium hover:border-accent"><ArrowLeft size={16} aria-hidden /> {back.label}</Link>
+            {next ? <Link to={next.to} className="ml-auto inline-flex items-center gap-2 rounded-xl bg-strong px-4 py-2.5 text-sm font-medium text-[#fff] hover:opacity-90">Next: {next.label} <ArrowRight size={16} aria-hidden /></Link> : null}
+          </nav>
+        ) : null}
       </main>
       <footer className="mt-12 border-t border-line text-sm text-muted print:hidden">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-6">

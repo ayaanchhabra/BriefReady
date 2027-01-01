@@ -16,6 +16,7 @@ function find(e: { messageId: string | null; start: number | null; end: number |
  * Adds a Deep Check to our own result.
  * - A quote that is not in the client's text is dropped.
  * - Something only the AI found is never confirmed by itself. It waits for a person.
+ * - A word both find unclear keeps our own explanation, and the AI's possible meanings are added to it.
  * - When the two disagree, the point becomes unclear.
  * - An exclusion found by the rules always stays.
  * - The user's corrections win over both.
@@ -51,6 +52,14 @@ export function merge(local: AnalysisResult, llm: DeepResult, corrections: Recor
     const excluded = overlap.some((r) => r.category === "exclusion");
     if (excluded) continue;
     for (const r of overlap) {
+      if (notes && r.status === "unclear" && found.status === "unclear") {
+        const i = ambiguities.findIndex((a) => a.requirementId === r.id);
+        if (i < 0) ambiguities.push({ ...notes, requirementId: r.id, phrase: r.quote! });
+        else {
+          const more = (ours: string[], theirs: string[]) => [...ours, ...theirs.filter((t) => !ours.some((o) => o.toLowerCase() === t.toLowerCase()))].slice(0, 6);
+          ambiguities[i] = { ...ambiguities[i], interpretations: more(ambiguities[i].interpretations, notes.interpretations), consequences: more(ambiguities[i].consequences, notes.consequences) };
+        }
+      }
       const same = r.category === found.category;
       const opposite = found.category === "exclusion";
       if (!opposite && !(same && r.status !== found.status)) continue;
