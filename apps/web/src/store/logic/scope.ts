@@ -27,7 +27,7 @@ export function compareScope(message: Message, found: Requirement[], agreed: Req
   }
   return said.map(r => {
     if (r.category === 'exclusion') {
-      const target = live.find(a => a.category !== 'exclusion' && share(a, r))
+      const target = agreed.find(a => a.status !== 'missing' && a.category !== 'exclusion' && share(a, r))
       if (target) return make(r, 'removed', 'The client says this is no longer needed.', target)
       const same = live.find(a => a.category === 'exclusion' && share(a, r))
       return same ? make(r, 'included', 'This was already excluded.', same) : make(r, 'new', 'This adds a new exclusion.')

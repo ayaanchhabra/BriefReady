@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { lazy, Suspense, useState } from 'react'
 import { useBrief, type Project } from '../../store'
 import { ReadinessDashboard } from '../readiness/Readiness'
@@ -31,10 +32,10 @@ function DataControls() {
 export function BriefPage() {
   const p = useBrief(s => s.project), storageError = useBrief(s => s.storageError)
   const [tab, setTab] = useState<Tab>('brief')
-  if (!p) return <Empty title="No project yet">Paste a client request on the start page, and the brief will appear here.</Empty>
+  if (!p) return <Empty title="No project yet">Paste a client request on the <Link className="underline" to="/start">Start page</Link>, and the brief will appear here.</Empty>
   const title = buildBrief(p).sections[0].items[0]?.text
   return <><div className="print:hidden">
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">{title ?? 'Project brief'}</h1><p className="text-slate-600">Only confirmed points count. Everything else says “To be confirmed”.</p></div><RiskRadarDrawer /></div>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h1 className="font-display text-3xl">{title ?? 'Project brief'}</h1><p className="text-slate-600">Only confirmed points count. Everything else says “To be confirmed”.</p></div><RiskRadarDrawer /></div>
     {storageError && <div className="mb-4"><Notice tone="red">{storageError}</Notice></div>}
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="min-w-0"><Tabs label="Brief workspace" value={tab} onChange={setTab} tabs={[{ id: 'brief', label: 'Brief' }, { id: 'checklist', label: 'Checklist' }, { id: 'replies', label: 'Client replies', count: p.contradictions.filter(c => c.state === 'open').length }, { id: 'messages', label: 'Messages' }, { id: 'decisions', label: 'Decisions' }]} />

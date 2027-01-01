@@ -10,6 +10,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  --color-strong: var(--accent-strong);
   --color-confirmed: var(--confirmed);
   --color-unclear: var(--unclear);
   --color-missing: var(--missing);

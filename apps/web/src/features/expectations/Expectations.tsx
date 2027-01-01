@@ -8,8 +8,8 @@ export interface Approved { requirementId: string; finalWording: string; freelan
 export type OnCompared = (answers: { requirementId: string; freelancer: string; client: string }[]) => void
 interface Props { scenarios: Scenario[]; onCompared?: OnCompared; onApproved?: (decision: Approved) => void }
 
-const button = 'rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-40';
-const box = 'rounded-lg border border-slate-300 p-4 dark:border-slate-600';
+const button = 'rounded-lg bg-strong px-4 py-2 font-semibold text-[#fff] disabled:opacity-40';
+const box = 'rounded-lg border border-slate-300 p-4';
 const field = 'mt-2 w-full rounded border border-slate-400 bg-transparent p-2';
 
 function Result({ scenario, f, c, onApproved }: { scenario: Scenario; f?: Answer; c?: Answer; onApproved?: Props['onApproved'] }) {
@@ -47,13 +47,13 @@ function Result({ scenario, f, c, onApproved }: { scenario: Scenario; f?: Answer
 export default function Expectations({ scenarios, onCompared, onApproved }: Props) {
   const [step, setStep] = useState<Who | 'handoff' | 'reveal'>('freelancer');
   const [answers, setAnswers] = useState<Record<Who, Record<string, Answer>>>({ freelancer: {}, client: {} });
-  const page = 'mx-auto max-w-2xl space-y-4 p-4 text-left text-slate-900 dark:text-slate-100';
+  const page = 'mx-auto max-w-2xl space-y-4 p-4 text-left text-slate-900';
 
   if (scenarios.length === 0) return <main className={page}>No open decisions to compare yet.</main>;
 
   if (step === 'handoff') return (
     <main className={page}>
-      <h1 className="text-3xl font-bold">Pass the device to the client</h1>
+      <h1 className="font-display text-3xl">Pass the device to the client</h1>
       <p>The first answers are hidden.</p>
       <button className={button} onClick={() => { window.scrollTo(0, 0); setStep('client'); }}>I’m the client, start</button>
     </main>
@@ -63,7 +63,7 @@ export default function Expectations({ scenarios, onCompared, onApproved }: Prop
     const s = summarise(scenarios.map(x => compare(answers.freelancer[x.id], answers.client[x.id])));
     return (
       <main className={page}>
-        <h1 className="text-3xl font-bold">How your answers compare</h1>
+        <h1 className="font-display text-3xl">How your answers compare</h1>
         <p>Answered: {s.answered}. Matching: {s.matching}. Conflicting: {s.conflicting}. Unresolved: {s.unresolved}.</p>
         <p>Agreement: {s.agreement === null ? 'nothing to compare yet' : `${s.agreement}% of comparable answers`}</p>
         {scenarios.map(x => <Result key={x.id} scenario={x} f={answers.freelancer[x.id]} c={answers.client[x.id]} onApproved={onApproved} />)}
@@ -75,7 +75,7 @@ export default function Expectations({ scenarios, onCompared, onApproved }: Prop
   const set = (id: string, a: Answer) => setAnswers(all => ({ ...all, [step]: { ...all[step], [id]: a } }));
   return (
     <main className={page}>
-      <h1 className="text-3xl font-bold capitalize">{step}’s turn</h1>
+      <h1 className="font-display text-3xl capitalize">{step}’s turn</h1>
       <p>Answer on your own. These are possible choices, not agreed requirements.</p>
       {scenarios.map(x => (
         <fieldset key={`${step}-${x.id}`} className={box}>

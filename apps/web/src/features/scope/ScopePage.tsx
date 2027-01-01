@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import type { ScopeChange } from '@briefready/shared'
 import { messageLabel, readiness, useBrief, type AcceptedChange, type Project } from '../../store'
@@ -28,12 +29,12 @@ function Change({ c, p }: { c: AcceptedChange; p: Project }) {
 export function ScopePage() {
   const p = useBrief(s => s.project)
   const [text, setText] = useState(''), [error, setError] = useState('')
-  if (!p) return <Empty title="No project yet">Paste a client request on the start page first.</Empty>
+  if (!p) return <Empty title="No project yet">Paste a client request on the <Link className="underline" to="/start">Start page</Link> first.</Empty>
   const r = readiness(p), draftDiffers = !!p.agreed && JSON.stringify(p.agreed.requirements.map(x => [x.id, x.status, x.quote, x.description])) !== JSON.stringify(p.requirements.map(x => [x.id, x.status, x.quote, x.description]))
   const check = () => { try { useBrief.getState().checkScopeChange(text); setText(''); setError('') } catch { setError('This message could not be checked, so nothing was changed. Please try again.') } }
   const agreed = p.agreed?.requirements.filter(x => x.status === 'confirmed') ?? []
   return <div className="mx-auto max-w-4xl space-y-6">
-    <div><h1 className="text-2xl font-semibold">Scope changes</h1><p className="text-slate-600">Compare new requests with what you both agreed.</p></div>
+    <div><h1 className="font-display text-3xl">Scope changes</h1><p className="text-slate-600">Compare new requests with what you both agreed.</p></div>
     {!p.agreed ? <Card title="Agree the scope first"><p className="mb-3">Once the client is happy with the brief, save it as the agreed scope. New requests will be compared with it.</p>{r.blockers.length > 0 && <div className="mb-3"><Notice>{r.blockers.length} important {r.blockers.length > 1 ? 'points are' : 'point is'} still open: {r.blockers.map(b => b.title).join(', ')}. You can still continue.</Notice></div>}<Button kind="primary" onClick={() => useBrief.getState().agreeScope()}>The client agreed to this scope</Button></Card>
       : <>
         {draftDiffers && <Notice><div className="flex flex-wrap items-center justify-between gap-3"><span className="flex-1 basis-60">Your draft is different from the agreed scope. It only becomes the agreed scope when the client approves it.</span><Button onClick={() => useBrief.getState().agreeScope()}>The client approved the update</Button></div></Notice>}

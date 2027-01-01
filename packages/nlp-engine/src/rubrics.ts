@@ -3,7 +3,7 @@ import { split } from "./split";
 
 const TYPES: [ProjectType, RegExp][] = [
   ["mobile_app", /\b(?:mobile apps?|android|ios|apps?)\b/i],
-  ["website", /\b(?:web ?sites?|web apps?|landing pages?)\b/i],
+  ["website", /\b(?:web ?sites?|(?:portfolio|company|business|personal|new) sites?|web apps?|landing pages?|online (?:stores?|shops?)|e-?commerce)\b/i],
   ["graphic_design", /\b(?:logos?|posters?|brochures?|banners?|flyers?|business cards?)\b/i],
   ["video_editing", /\b(?:videos?|reels?)\b/i],
   ["content_writing", /\b(?:blog posts?|blog articles?|articles?|blogs|product descriptions?|copywriting)\b/i],

@@ -4,11 +4,11 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "plain";
 
 const styles: Record<Variant, string> = {
   primary:
-    "bg-accent text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+    "bg-strong text-[#fff] hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
   secondary:
     "bg-[var(--card)] text-ink border border-line hover:bg-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
   ghost: "text-ink hover:bg-line/60",
-  danger: "bg-[var(--danger)] text-white hover:opacity-90",
+  danger: "bg-[#b42318] text-[#fff] hover:opacity-90",
   plain: "text-muted hover:text-ink",
 };
 
